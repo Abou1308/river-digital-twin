@@ -35,18 +35,26 @@ def _run(args: argparse.Namespace) -> None:
         for station in (s.id for s in system.network.modelled_stations()):
             print(f"{station}: {len(system.store.estimates(station))} estimates, "
                   f"{len(system.store.comparisons(station))} lab comparisons")
-            from rdt.dashboard.views import scoreboard_rows
-            for row in scoreboard_rows(system.store.comparisons(station), cfg.softsensor.metals):
+            from rdt.dashboard.views import reference_name, scoreboard_rows
+            for row in scoreboard_rows(system.store.comparisons(station), cfg.softsensor.metals,
+                                       reference_name(cfg.softsensor.reference)):
                 print("   " + " | ".join(f"{k}: {v}" for k, v in row.items()))
+            q = system.store.quality(station)
+            if q:
+                last = q[-1]
+                print(f"   quality {last.time_utc:%Y-%m-%d}: most likely '{last.most_likely('water')}' "
+                      f"(clay {last.lutum_pct:.0f}%, organic matter {last.om_pct:.0f}%); P(allowed): "
+                      + ", ".join(f"{k} {v:.0%}" for k, v in last.allowed.items()))
         print(f"Alerts: {len(system.store.alerts(limit=10_000))}")
         return
 
     from rdt.dashboard import create_app
 
     system.replayer.start()
-    app = create_app(system.store, system.network, cfg.softsensor.metals, system.limits, cfg.dashboard.refresh_ms,
+    app = create_app(system.store, system.network, cfg.softsensor.metals, system.quality, cfg.dashboard.refresh_ms,
                      units={sid: info.unit for sid, info in system.catalog.items()},
-                     features=tuple(cfg.softsensor.features))
+                     features=tuple(cfg.softsensor.features), reference=cfg.softsensor.reference,
+                     property_window=cfg.quality.property_window)
     app.run(host=cfg.dashboard.host, port=cfg.dashboard.port, debug=False)
 
 

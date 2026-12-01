@@ -25,11 +25,11 @@
 | `twin/twin.py` | Orchestrator: routes messages, compares lab vs prediction, assimilates, estimates | done |
 | `state.py` | `StateStore` protocol + thread-safe in-memory store; the twin/dashboard boundary | done |
 | `features/` | Sensor-window inputs (only those in `softsensor.features`), same code offline and live; verified against `model_table.csv` | done |
-| `softsensor/` | `SoftSensor` contract, `MetalEstimate` (joint log-normal); Kalman (main), ridge_log and persistence (references); `build_table` | done; evaluated in `analysis/04_soft_sensor_evaluation.py`, extra inputs tested in `analysis/05_model_tuning.py` (no gain) |
-| `quality/` | Soil-type correction, class probabilities, reuse applications | stubs (formula documented) |
+| `softsensor/` | `SoftSensor` contract, `MetalEstimate` (joint, log space; Student-t error shape for the Kalman); Kalman (main), ridge_log and persistence (references); `build_table` | done; evaluated in `analysis/04_soft_sensor_evaluation.py`, extra inputs tested in `analysis/05_model_tuning.py` (no gain), error shape checked in `analysis/06_interval_shape_check.py` |
+| `quality/` | Rbk 2022 / Bal thresholds (`rbk2022_metals.csv`), soil-type correction, Monte-Carlo class and use-case probabilities | done, see `docs/DREDGING_THRESHOLDS.md` |
 | `monitoring/` | Drift detection, evaluation metrics | simple detector + metrics done; CUSUM TODO |
 | `sampling/` | Sampling policies (RL track) | fixed-interval done; RL TODO |
-| `dashboard/` | Dash app + pure plotly figure builders | map, metal series with reference line, scoreboard, sensors, alerts; class panel planned |
+| `dashboard/` | Dash app + pure plotly figure builders | map, metal series with reference line and class limits, scoreboard, sensors, dredging use-case panel, alerts |
 | `runtime.py` | `build_system(cfg)` wires everything | done |
 | `cli.py` | `rdt info`, `rdt run` | done |
 
@@ -44,6 +44,6 @@
 ## Where to start building
 
 - **Soft sensor:** done (Kalman, see `softsensor/kalman.py` docstring). Lab results are streamed after an assumed turnaround (`softsensor.lab_delay_d`); the twin compares each result with its prediction for the sample time made with only the results known then.
-- **Quality:** `quality/classify.py`: correction formula, Monte-Carlo class probabilities, reuse mapping.
+- **Quality:** done (`quality/classify.py`, `docs/DREDGING_THRESHOLDS.md`). The twin assesses every estimate (`StateStore.quality`) and alerts on class changes. Next: other substances, batch averaging (mean of several samples), class-level evaluation in `monitoring/evaluation.py`.
 - **Representation model:** what a `Reach` carries (fluxes, travel time); validate against Keizersveer and Kampen.
-- **Dashboard:** class-probability panel, reaches coloured by class.
+- **Dashboard:** reaches coloured by class (once the representation model propagates estimates).

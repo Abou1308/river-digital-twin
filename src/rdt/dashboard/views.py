@@ -9,18 +9,15 @@ import pandas as pd
 import plotly.graph_objects as go
 
 from rdt.messaging.messages import SensorMessage
+from rdt.quality import LAND_CLASSES, USE_CASES, WATER_CLASSES, QualityAssessment
 from rdt.softsensor.estimate import MetalEstimate
 from rdt.state import Alert, LabComparison
 from rdt.twin.network import RiverNetwork
 
-# Quality-class colours (clean -> heavily contaminated); grey = no estimate yet.
-CLASS_COLOURS = {
-    "clean": "#2e7d32",
-    "slightly contaminated": "#f9a825",
-    "moderately contaminated": "#ef6c00",
-    "heavily contaminated": "#c62828",
-    None: "#9e9e9e",
-}
+# Quality-class colours, best -> worst (Rbk 2022 class names); grey = no estimate yet.
+WATER_CLASS_COLOURS = dict(zip(WATER_CLASSES, ("#2e7d32", "#f2b705", "#e8730c", "#c62828")))
+LAND_CLASS_COLOURS = dict(zip(LAND_CLASSES, ("#2e7d32", "#8bbf3f", "#f2b705", "#e8730c", "#c62828")))
+CLASS_COLOURS = {**WATER_CLASS_COLOURS, None: "#9e9e9e"}
 
 
 def network_map(network: RiverNetwork, station_class: dict[str, str | None]) -> go.Figure:
@@ -98,16 +95,27 @@ class EstimateSeries:
 Fig = dict
 
 
+# Display names of the reference models (config `softsensor.reference`), see rdt/softsensor/baselines.py.
+REFERENCE_NAMES = {"ridge_log": "regression model", "persistence": "last lab value"}
+
+
+def reference_name(kind: str | None) -> str:
+    return REFERENCE_NAMES.get(kind or "", kind or "reference")
+
+
 def metal_timeseries(
     metal: str,
     estimates: list[tuple],
     lab: list[SensorMessage],
-    limits: pd.DataFrame | None = None,
+    limits: list[tuple[str, float]] | None = None,
     level: float = 0.9,
     reference: list[tuple] | None = None,
+    ref_name: str = "reference",
+    ref_steps: bool = False,
 ) -> Fig:
-    """Soft-sensor median with `level` band, lab results as points, standard-soil class limits as lines,
-    and (optional) the reference model (last lab value known) as a dashed line.
+    """Soft-sensor median with `level` band, lab results as points, class limits [(label, value)] as lines,
+    and (optional) the reference model's median as a dashed line (`ref_steps`: draw as a staircase,
+    for a model that only changes when a lab result arrives).
     `estimates` / `reference`: [(time, median, lower, upper)] rows from `EstimateSeries.get`."""
     data: list[dict] = []
     if estimates:
@@ -119,22 +127,19 @@ def metal_timeseries(
                      "name": "twin estimate"})
     if reference:
         data.append({"type": "scatter", "x": [r[0] for r in reference], "y": [r[1] for r in reference],
-                     "mode": "lines", "line": {"color": "#888", "dash": "dash", "shape": "hv"},
-                     "name": "last lab value known (no twin)"})
+                     "mode": "lines", "line": {"color": "#888", "dash": "dash", "shape": "hv" if ref_steps else "linear"},
+                     "name": ref_name})
     if lab:
         data.append({"type": "scatter", "x": [m.time_utc for m in lab], "y": [m.value for m in lab],
                      "mode": "markers", "name": "lab",
                      "marker": {"color": ["#ffffff" if m.censored else "#111111" for m in lab],
                                 "line": {"color": "#111111", "width": 1}, "size": 7}})
     shapes, notes = [], []
-    if limits is not None:
-        rows = limits[(limits["parameter"].str.lower() == metal) & limits["upper_inclusive"].notna()]
-        for _, r in rows.iterrows():
-            y = float(r["upper_inclusive"])
-            shapes.append({"type": "line", "xref": "paper", "x0": 0, "x1": 1, "y0": y, "y1": y,
-                           "line": {"color": "#888", "dash": "dot"}})
-            notes.append({"xref": "paper", "x": 0, "y": y, "text": f"{r['class_en']} (std. soil)",
-                          "showarrow": False, "xanchor": "left", "yanchor": "bottom"})
+    for label, y in limits or ():
+        shapes.append({"type": "line", "xref": "paper", "x0": 0, "x1": 1, "y0": y, "y1": y,
+                       "line": {"color": "#888", "dash": "dot"}})
+        notes.append({"xref": "paper", "x": 0, "y": y, "text": label, "font": {"size": 11, "color": "#555"},
+                      "showarrow": False, "xanchor": "left", "yanchor": "bottom"})
     layout = {"yaxis": {"title": {"text": f"{metal.upper()} in SPM (mg/kg dw)"}},
               "margin": {"l": 50, "r": 10, "t": 30, "b": 30}, "legend": {"orientation": "h", "y": 1.1},
               "uirevision": metal, "shapes": shapes, "annotations": notes}
@@ -258,7 +263,8 @@ def _comparison_frame(comparisons: list[LabComparison]) -> pd.DataFrame:
     return df.sort_values("time")
 
 
-def scoreboard_rows(comparisons: list[LabComparison], metals: tuple[str, ...]) -> list[dict[str, str]]:
+def scoreboard_rows(comparisons: list[LabComparison], metals: tuple[str, ...],
+                    ref_name: str = "reference") -> list[dict[str, str]]:
     """Per metal: each lab result compared with what the twin and the reference predicted for the sample
     time, before the result was known."""
     df = _comparison_frame(comparisons)
@@ -273,16 +279,16 @@ def scoreboard_rows(comparisons: list[LabComparison], metals: tuple[str, ...]) -
             "metal": m.upper(),
             "lab results": str(len(g)),
             "twin error (median)": f"{et:.1f}%",
-            "last-lab-value error (median)": f"{er:.1f}%",
+            f"{ref_name} error (median)": f"{er:.1f}%",
             "twin closer": f"{g.closer.mean() * 100:.0f}% of results",
             "inside twin's 90% range": f"{g.inside.mean() * 100:.0f}%",
             # running tally, not a significance test (see analysis/04_soft_sensor_evaluation.py)
-            "verdict": "about equal" if abs(et - er) < 1 else "twin better" if et < er else "last lab value better",
+            "verdict": "about equal" if abs(et - er) < 1 else "twin better" if et < er else f"{ref_name} better",
         })
     return out
 
 
-def running_error(comparisons: list[LabComparison], metal: str) -> go.Figure:
+def running_error(comparisons: list[LabComparison], metal: str, ref_name: str = "reference") -> go.Figure:
     """Median % error over all lab results received so far, twin vs reference, as results come in."""
     df = _comparison_frame(comparisons)
     fig = go.Figure()
@@ -291,10 +297,125 @@ def running_error(comparisons: list[LabComparison], metal: str) -> go.Figure:
         fig.add_trace(go.Scatter(x=g.time, y=g.err_twin.expanding().median(), mode="lines",
                                  line={"color": "#2a5d8f"}, name="twin"))
         fig.add_trace(go.Scatter(x=g.time, y=g.err_ref.expanding().median(), mode="lines",
-                                 line={"color": "#888", "dash": "dash"}, name="last lab value known (no twin)"))
+                                 line={"color": "#888", "dash": "dash"}, name=ref_name))
     fig.update_layout(yaxis_title=f"{metal.upper()}: median % error so far",
                       margin={"l": 60, "r": 16, "t": 30, "b": 36}, legend={"orientation": "h", "y": 1.15},
                       uirevision=f"run-{metal}", **THEME)
     fig.update_xaxes(**AXIS)
     fig.update_yaxes(**AXIS, rangemode="tozero")
     return fig
+
+
+# --- quality classes and dredging use cases -----------------------------------------------------
+
+def class_bars(q: QualityAssessment | None) -> go.Figure:
+    """Current class probabilities as two 100% bars: water-bed classes (Rbk tabel 2) and land classes
+    (tabel 1). Segment width = probability that a lab sample taken now would fall in that class."""
+    fig = go.Figure()
+    if q is not None:
+        rows = [("Land (table 1)", q.land_class, LAND_CLASS_COLOURS),
+                ("Water bed (table 2)", q.water_class, WATER_CLASS_COLOURS)]
+        for label, probs, colours in rows:
+            for cls, p in probs.items():
+                fig.add_trace(go.Bar(
+                    y=[label], x=[p * 100], orientation="h", name=cls, marker={"color": colours[cls]},
+                    text=[f"{p:.0%}" if p >= 0.06 else ""], textposition="inside", insidetextanchor="middle",
+                    hovertemplate=f"{cls}: %{{x:.0f}}%<extra></extra>", legendgroup=label,
+                    legendgrouptitle={"text": label.split(" (")[0] + ":"}))
+    fig.update_layout(barmode="stack", margin={"l": 140, "r": 16, "t": 10, "b": 10}, uirevision="bars",
+                      xaxis={**AXIS, "range": [0, 100], "title": {"text": "probability (%)"}},
+                      yaxis={**AXIS, "ticks": ""},
+                      legend={"orientation": "h", "x": 0, "y": -0.35, "yanchor": "top", "font": {"size": 11},
+                              "traceorder": "grouped", "groupclick": "toggleitem", "tracegroupgap": 4},
+                      **THEME)
+    return fig
+
+
+# Options of the probability-over-time chart: value -> label.
+QUALITY_VIEWS = {"water": "Water-bed class", "land": "Land class",
+                 **{u.id: f"Allowed: {u.label}" for u in USE_CASES}}
+
+
+class QualitySeries:
+    """Probability time series per view, extended incrementally (assessments are append-only)."""
+
+    def __init__(self) -> None:
+        self._n: dict[str, int] = {}
+        self._rows: dict[str, dict[str, list]] = {}
+
+    def get(self, key: str, qs: list[QualityAssessment]) -> dict[str, list]:
+        """{"t": [ISO times], "water:<class>": [p], "land:<class>": [p], "<use case>": [p]}."""
+        n = self._n.get(key, 0)
+        if len(qs) < n:
+            n, self._rows[key] = 0, {}
+        rows = self._rows.setdefault(key, {})
+        for q in qs[n:]:
+            rows.setdefault("t", []).append(q.time_utc.isoformat())
+            for cls, p in q.water_class.items():
+                rows.setdefault(f"water:{cls}", []).append(p)
+            for cls, p in q.land_class.items():
+                rows.setdefault(f"land:{cls}", []).append(p)
+            for uc, p in q.allowed.items():
+                rows.setdefault(uc, []).append(p)
+        self._n[key] = len(qs)
+        return rows
+
+
+def quality_timeline(rows: dict[str, list], view: str) -> Fig:
+    """Class probabilities as stacked areas over time (best class at the bottom), or the probability that
+    one use case is allowed, as a line."""
+    t = rows.get("t", [])
+    data: list[dict] = []
+    if view in ("water", "land"):
+        colours = WATER_CLASS_COLOURS if view == "water" else LAND_CLASS_COLOURS
+        for cls, colour in colours.items():
+            data.append({"type": "scatter", "x": t, "y": [p * 100 for p in rows.get(f"{view}:{cls}", [])],
+                         "mode": "lines", "stackgroup": "p", "name": cls, "line": {"width": 0.5, "color": colour},
+                         "fillcolor": colour, "hovertemplate": f"{cls}: %{{y:.0f}}%<extra></extra>"})
+        ytitle = "probability of class (%)"
+    else:
+        data.append({"type": "scatter", "x": t, "y": [p * 100 for p in rows.get(view, [])], "mode": "lines",
+                     "line": {"color": "#2a5d8f"}, "fill": "tozeroy", "fillcolor": "rgba(92,143,191,0.2)",
+                     "name": "P(allowed)", "hovertemplate": "%{y:.0f}%<extra></extra>"})
+        ytitle = "probability allowed (%)"
+    layout = {**THEME, "xaxis": dict(AXIS), "yaxis": {**AXIS, "range": [0, 100], "title": {"text": ytitle}},
+              "margin": {"l": 60, "r": 16, "t": 30, "b": 36}, "hovermode": "x unified",
+              "legend": {"orientation": "h", "y": 1.02, "yanchor": "bottom", "font": {"size": 11}},
+              "uirevision": view}
+    return {"data": data, "layout": layout}
+
+
+def verdict(p: float) -> str:
+    return "likely" if p >= 0.9 else "unlikely" if p <= 0.1 else "uncertain"
+
+
+def use_case_rows(q: QualityAssessment | None) -> list[dict[str, str]]:
+    """Per dredging use case: probability that a sample taken now meets the metal requirements, the metal
+    most likely to block it, and the rule."""
+    if q is None:
+        return []
+    out = []
+    for u in USE_CASES:
+        p = q.allowed[u.id]
+        lim = q.limiting.get(u.id)
+        out.append({
+            "use case": u.label,
+            "P(allowed)": f"{p:.0%}",
+            "verdict": verdict(p),
+            "blocking metal": f"{lim[0].upper()} (fails in {lim[1]:.0%})" if lim else "-",
+            "rule": u.legal,
+            "note": u.caveat,
+        })
+    return out
+
+
+def quality_summary(q: QualityAssessment | None, property_window: int, corg_to_om: float) -> str:
+    if q is None:
+        return "No assessment yet: waiting for the first estimate."
+    w = q.most_likely("water")
+    land = q.most_likely("land")
+    basis = (f"median of the last {property_window} lab results, organic matter = {corg_to_om:g} x organic carbon"
+             if q.properties_from_lab else "no lab results yet: standard soil assumed")
+    return (f"{q.time_utc:%Y-%m-%d %H:%M} UTC · most likely water-bed class: {w} ({q.water_class[w]:.0%}) · "
+            f"land class: {land} ({q.land_class[land]:.0%}) · soil-type correction with "
+            f"{q.lutum_pct:.0f}% clay (<2 µm), {q.om_pct:.0f}% organic matter ({basis}).")

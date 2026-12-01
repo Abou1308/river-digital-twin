@@ -1,0 +1,36 @@
+# Dutch quality requirements for soil, dredged material (baggerspecie) and spreading, metals only.
+# Source: Regeling bodemkwaliteit 2022 (BWBR0047808), consolidated version in force from 2026-01-31,
+# and Besluit activiteiten leefomgeving (BWBR0041330), version 2026-11-20. Values in mg/kg dry matter.
+# Read from the official XML (repository.officiele-overheidspublicaties.nl) on 2026-11-30.
+# Columns (see docs/DREDGING_THRESHOLDS.md for what each one is used for):
+#   krw_priority      priority substance under the Water Framework Directive (Rbk B tabel 3c: non-priority
+#                     values are printed in italics; only those may use the 1.5x allowance for salt water)
+#   aw2000            Rbk B tabel 1 + 2, kolom 2: 'landbouw/natuur' (land) = 'niet verontreinigd / algemeen
+#                     toepasbaar' (water bed) upper limit                                  [standard soil]
+#   land_wonen        Rbk B tabel 1, kolom 3: 'wonen' upper limit                         [standard soil]
+#   land_industrie    Rbk B tabel 1, kolom 4: 'industrie' upper limit                     [standard soil]
+#   land_matig        Rbk B tabel 1, kolom 5: 'matig verontreinigd' upper limit; above = 'sterk verontreinigd'
+#                     (kolom 6). Equals the intervention value of Bal bijlage IIa          [standard soil]
+#   water_licht       Rbk B tabel 2, kolom 3: 'licht verontreinigd' upper limit           [standard soil]
+#   water_matig       Rbk B tabel 2, kolom 4: 'matig verontreinigd' upper limit; above = 'sterk verontreinigd'
+#                     (kolom 5)                                                            [standard soil]
+#   emissiearm        Rbk B tabel 3a, kolom 2: emission test value for 'emissiearme baggerspecie'
+#                     (large-scale application; the leaching test in kolom 3 is not covered) [standard soil]
+#   spread_land       Rbk B tabel 3b, kolom 2: 'voor verspreiden op de landbodem geschikte baggerspecie'
+#                     (the toxic-pressure test in kolom 3 is not covered)                   [standard soil]
+#   spread_fresh      Rbk B tabel 3c, kolom 3: 'voor verspreiden in zoet oppervlaktewater geschikte
+#                     baggerspecie' (kolom 2 has no value for metals)                       [standard soil]
+#   spread_salt       Rbk B tabel 3c, kolom 4: '... in zout oppervlaktewater ...'  [MEASURED, no correction:
+#                     Rbk bijlage G, II]
+#   spread_salt_max   Rbk B tabel 3c, kolom 5: hard maximum for salt water                  [standard soil]
+#   A, B, C           Rbk bijlage G, tabel 2: soil-type correction constants. Lutum and organic matter below
+#                     2% are set to 2% (bijlage G, tabel 3); no maximum for inorganic substances.
+metal,krw_priority,aw2000,land_wonen,land_industrie,land_matig,water_licht,water_matig,emissiearm,spread_land,spread_fresh,spread_salt,spread_salt_max,A,B,C
+as,False,20,27,76,76,29,85,42,76,29,29,85,15,0.4,0.4
+cd,True,0.60,1.2,4.3,13,4,14,4.3,2.7,4,4,14,0.4,0.007,0.021
+cr,False,55,62,180,180,120,380,180,180,120,120,380,50,2,0
+cu,False,40,54,190,190,96,190,113,190,96,60,190,15,0.6,0.6
+hg,True,0.15,0.83,4.8,36,1.2,10,4.8,2.9,1.2,1.2,10,0.2,0.0034,0.0017
+ni,True,35,39,100,100,50,210,100,58,50,45,210,10,1,0
+pb,True,50,210,530,530,138,580,308,183,138,110,580,50,1,1
+zn,False,140,200,720,720,563,2000,430,720,563,365,2000,50,3,1.5

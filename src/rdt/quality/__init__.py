@@ -1,17 +1,27 @@
-"""From metal estimates to quality classes (Regeling bodemkwaliteit 2022) and reuse options."""
+"""From metal estimates to Dutch quality classes and dredging use cases (Rbk 2022 / Bal), with probabilities."""
 
 from rdt.quality.classify import (
-    QUALITY_CLASSES,
-    class_probabilities,
-    corrected_limits,
-    reuse_applications,
-    sample_class_probabilities,
+    LAND_BOUNDS,
+    LAND_CLASSES,
+    USE_CASES,
+    WATER_BOUNDS,
+    WATER_CLASSES,
+    QualityAssessment,
+    QualityAssessor,
+    UseCase,
+    load_thresholds,
+    organic_matter_pct,
 )
 
 __all__ = [
-    "QUALITY_CLASSES",
-    "class_probabilities",
-    "corrected_limits",
-    "reuse_applications",
-    "sample_class_probabilities",
+    "LAND_BOUNDS",
+    "LAND_CLASSES",
+    "USE_CASES",
+    "WATER_BOUNDS",
+    "WATER_CLASSES",
+    "QualityAssessment",
+    "QualityAssessor",
+    "UseCase",
+    "load_thresholds",
+    "organic_matter_pct",
 ]

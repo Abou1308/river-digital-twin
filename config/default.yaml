@@ -36,9 +36,12 @@ softsensor:
   # Lab turnaround is unknown (not in the dataset): assumption, tested at several values.
   lab_delay_d: 14             # used in the live replay
   eval_lab_delays_d: [0, 7, 14, 28]
-  # Run alongside the twin and shown on the dashboard scoreboard: "persistence" = last lab value known,
-  # i.e. what you would have without the twin. null to switch off.
-  reference: persistence
+  # Run alongside the twin and compared with it on the dashboard (rdt/softsensor/baselines.py):
+  #   ridge_log    ridge regression on the same sensor inputs + last known lab value and its age
+  #                (best of the simpler models in analysis/03; the fair competitor)
+  #   persistence  last lab value known, i.e. no model at all (naive lower bar)
+  # null to switch off.
+  reference: ridge_log
 
 # Station coordinates are approximate (WGS84) - verify before using for anything but display.
 stations:
@@ -51,6 +54,18 @@ stations:
 reaches:
   - {id: maas_eijsden_keizersveer, river: Maas, upstream: eijsden, downstream: keizersveer}
   - {id: rijn_lobith_kampen,       river: Rijn, upstream: lobith,  downstream: kampen}
+
+# Quality classes and dredging use cases from the metal estimates (Rbk 2022 / Bal), see
+# docs/DREDGING_THRESHOLDS.md. The soil-type correction needs lutum and organic matter of the sediment.
+quality:
+  # The lab reports organic carbon; the regulation wants organic matter (loss on ignition, NEN 5754).
+  # No official factor: 2.0 (Pribyl 2010) is the default, 1.724 (van Bemmelen) the classic one.
+  # A higher factor -> more organic matter -> lower standard-soil values -> better class.
+  corg_to_om: 2.0
+  property_window: 5          # median of the last 5 lab lutum / organic-carbon results per station
+  n_draws: 4000               # Monte Carlo draws per assessment
+  class_alerts: true          # alert when the most likely water-bed class changes ...
+  alert_min_prob: 0.6         # ... to a class with at least this probability
 
 dashboard:
   host: 127.0.0.1

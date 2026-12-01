@@ -9,11 +9,12 @@ from datetime import timedelta
 import pandas as pd
 
 from rdt.config import Config
-from rdt.data import load_model_table, load_readings, load_regulatory_limits, load_sensors, sensor_catalog
-from rdt.data.schema import SensorInfo, SensorKind
+from rdt.data import load_model_table, load_readings, load_sensors, sensor_catalog
+from rdt.data.schema import SEDIMENT_PROPERTIES, SensorInfo, SensorKind
 from rdt.features import LiveFeatureBuilder, max_window
 from rdt.messaging import Broker, make_broker
 from rdt.monitoring import IntervalExceedanceDetector
+from rdt.quality import QualityAssessor
 from rdt.replay import Replayer, SimClock
 from rdt.softsensor import SoftSensor, build_table, make_soft_sensor
 from rdt.state import InMemoryStateStore
@@ -27,7 +28,7 @@ class System:
     cfg: Config
     catalog: dict[str, SensorInfo]
     network: RiverNetwork
-    limits: pd.DataFrame
+    quality: QualityAssessor
     store: InMemoryStateStore
     broker: Broker
     soft_sensor: SoftSensor
@@ -78,6 +79,9 @@ def build_system(cfg: Config, speed: float | None | str = "config") -> System:
     log.info("Loaded %d readings to replay from %d sensors (lab turnaround %.0f d)",
              len(readings), len(streamed), sc.lab_delay_d)
 
+    qc = cfg.quality
+    quality = QualityAssessor(n_draws=qc.n_draws, corg_to_om=qc.corg_to_om)
+
     store = InMemoryStateStore(history_maxlen=cfg.twin.history_maxlen)
     broker = make_broker(cfg.broker)
     twin = DigitalTwin(
@@ -89,7 +93,20 @@ def build_system(cfg: Config, speed: float | None | str = "config") -> System:
         drift_detector=IntervalExceedanceDetector(),
         estimate_interval=timedelta(hours=cfg.twin.estimate_interval_h),
         reference=reference,
+        quality=quality,
+        property_window=qc.property_window,
+        class_alerts=qc.class_alerts,
+        alert_min_prob=qc.alert_min_prob,
     )
+    # Lutum / organic carbon for the soil-type correction: the lab results already received before the
+    # replay starts (sampled more than the lab turnaround earlier), so the first assessments use them.
+    known = table[table["station"].isin(modelled)
+                  & (table["sample_time_utc"] + pd.Timedelta(days=sc.lab_delay_d) < start)]
+    for station, g in known.sort_values("sample_time_utc").groupby("station"):
+        for prop in SEDIMENT_PROPERTIES:
+            censored = g[f"{prop}_censored"].isin([True, 1, "True", "true"]) if f"{prop}_censored" in g else False
+            ok = g[prop].notna() & ~censored
+            twin.preload_properties(station, prop, g.loc[ok, prop].tail(qc.property_window).tolist())
     twin.attach(broker)
 
     clock = SimClock(cfg.periods.replay_start, cfg.replay.speed if speed == "config" else speed)
@@ -99,7 +116,7 @@ def build_system(cfg: Config, speed: float | None | str = "config") -> System:
         cfg=cfg,
         catalog=catalog,
         network=network,
-        limits=load_regulatory_limits(cfg.data_dir),
+        quality=quality,
         store=store,
         broker=broker,
         soft_sensor=soft_sensor,

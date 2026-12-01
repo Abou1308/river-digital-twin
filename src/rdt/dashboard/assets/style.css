@@ -120,3 +120,22 @@ body {
 .Select-control, .Select-menu-outer, .Select-value-label, .Select-option {
   font-family: var(--font);
 }
+
+/* dredging use-case panel */
+.subhead {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+  margin: 4px 0 6px;
+}
+
+.controls.compact {
+  border-bottom: none;
+  padding-bottom: 0;
+  margin-bottom: 0;
+}
+
+.note {
+  font-size: 0.8rem;
+  margin: 10px 0 0;
+}

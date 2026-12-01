@@ -29,6 +29,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 "rdt.dashboard" = ["assets/*"]
+"rdt.quality" = ["*.csv"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

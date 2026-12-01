@@ -33,7 +33,12 @@ Live:
 Automatic robustness (applied identically in training and live):
   - outliers: if a result is more than `outlier_k` predicted sd away, its noise variance is inflated
     so that it sits at outlier_k sd (Huber-type update) instead of pulling the level fully.
-  - prediction intervals are widened per metal by a factor calibrated on training (heavy tails).
+  - prediction intervals are widened per metal by a factor calibrated on training, so that the 90% range
+    covers 90% of training results.
+  - error shape: lab results miss by a lot more often than a normal distribution allows (heavy tails;
+    analysis/06_interval_shape_check.py). Per station, a Student-t is fitted to the training innovations
+    (after the widening) and its degrees of freedom are put on every estimate (`MetalEstimate.tail_df`),
+    so wide ranges and class probabilities near 0 / 100% are not overconfident. The 90% range is unchanged.
   - censored results (value = detection limit): ignored if the prediction is already below the
     limit, otherwise used with 4x noise variance. (Metals in this dataset are never censored.)
 """
@@ -47,6 +52,7 @@ from datetime import datetime
 
 import numpy as np
 import pandas as pd
+from scipy import stats
 from sklearn.linear_model import RidgeCV
 
 from rdt.softsensor.base import FeatureTransform, LabObservation, NotReadyError, SoftSensor, check_no_leakage
@@ -63,6 +69,7 @@ class _Params:
     Q: np.ndarray       # (m, m) per day
     R: np.ndarray       # (m, m)
     scale: np.ndarray | None = None   # (m,) interval calibration factors, see fit
+    tail_df: float | None = None      # Student-t degrees of freedom of the error shape, see fit
 
 
 @dataclass
@@ -98,9 +105,10 @@ class KalmanSoftSensor(SoftSensor):
     name = "kalman"
 
     def __init__(self, metals: Sequence[str], features: Sequence[str] = (), max_lag_d: float = 180.0,
-                 n_bins: int = 12, outlier_k: float = 3.5) -> None:
+                 n_bins: int = 12, outlier_k: float = 3.5, heavy_tails: bool = True) -> None:
         super().__init__(metals, features)
         self.max_lag_d, self.n_bins, self.outlier_k = max_lag_d, n_bins, outlier_k
+        self.heavy_tails = heavy_tails
         self._params: dict[str, _Params] = {}
         self._init: dict[str, _State] = {}
         self._groups: dict[str, list[_Group]] = {}
@@ -142,9 +150,18 @@ class KalmanSoftSensor(SoftSensor):
             Z = pd.DataFrame(z_train, columns=self.metals)
             q90 = Z.iloc[20:].abs().quantile(0.9).to_numpy()
             p.scale = np.where(np.isfinite(q90), np.maximum(1.0, q90 / 1.6448536269514722), 1.0)
+            # Error shape: Student-t fitted (centre fixed at 0) to the widened training innovations, all
+            # metals pooled. A normal is the limit df -> infinity; df is capped at 100 (= normal for all
+            # practical purposes) and floored at 2.5 (finite variance, stable tails).
+            zc = (Z.iloc[20:] / p.scale).to_numpy().ravel()
+            zc = zc[np.isfinite(zc)]
+            if self.heavy_tails and len(zc) >= 50:
+                df = float(stats.t.fit(zc, floc=0)[0])
+                p.tail_df = None if df >= 100 else max(df, 2.5)
             diag["B"] = pd.DataFrame(B, index=self.metals, columns=self.features)
             diag["train_innovation_z"] = Z
             diag["interval_scale"] = pd.Series(p.scale, index=self.metals)
+            diag["tail_df"] = p.tail_df
             self.diagnostics[st] = diag
 
     def _fit_B(self, X: np.ndarray, Y: np.ndarray) -> np.ndarray:
@@ -289,4 +306,5 @@ class KalmanSoftSensor(SoftSensor):
         cov = s.P + p.Q * dt + p.R
         if p.scale is not None:
             cov = cov * np.outer(p.scale, p.scale)
-        return MetalEstimate(station, t, self.metals, mean, (cov + cov.T) / 2, model=self.name)
+        return MetalEstimate(station, t, self.metals, mean, (cov + cov.T) / 2, model=self.name,
+                             tail_df=p.tail_df)

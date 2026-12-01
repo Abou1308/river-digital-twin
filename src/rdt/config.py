@@ -55,6 +55,16 @@ class SoftSensorConfig:
 
 
 @dataclass(frozen=True)
+class QualityConfig:
+    """Quality classes and dredging use cases (rdt/quality, docs/DREDGING_THRESHOLDS.md)."""
+    corg_to_om: float = 2.0             # organic matter = factor x organic carbon (assumption, see docs)
+    property_window: int = 5            # lutum / OM used = median of the last N lab results per station
+    n_draws: int = 4000                 # Monte Carlo draws per assessment
+    class_alerts: bool = True           # alert when the most likely water-bed class changes
+    alert_min_prob: float = 0.6         # ... and the new class has at least this probability
+
+
+@dataclass(frozen=True)
 class DashboardConfig:
     host: str
     port: int
@@ -72,6 +82,7 @@ class Config:
     stations: dict[str, dict[str, Any]]
     reaches: list[dict[str, Any]]
     dashboard: DashboardConfig
+    quality: QualityConfig = QualityConfig()
 
 
 def _ts(value: str) -> pd.Timestamp:
@@ -106,4 +117,5 @@ def load_config(path: str | Path | None = None) -> Config:
         stations=raw["stations"],
         reaches=raw.get("reaches", []),
         dashboard=DashboardConfig(**raw["dashboard"]),
+        quality=QualityConfig(**(raw.get("quality") or {})),
     )

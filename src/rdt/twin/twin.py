@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import logging
+import statistics
+from collections import deque
 from datetime import datetime, timedelta
 
 from rdt.data.schema import SensorInfo, SensorKind
@@ -13,7 +15,8 @@ from rdt.monitoring.drift import DriftDetector
 from rdt.softsensor.base import NotReadyError, SoftSensor
 from rdt.softsensor.estimate import MetalEstimate
 from rdt.twin.network import RiverNetwork
-from rdt.state import LabComparison, StateStore
+from rdt.quality import QualityAssessor
+from rdt.state import Alert, LabComparison, StateStore
 
 log = logging.getLogger(__name__)
 _INPUT_KINDS = (SensorKind.TURBIDITY, SensorKind.DISCHARGE, SensorKind.SPM_DAILY)
@@ -29,9 +32,11 @@ class DigitalTwin:
          time_utc = sample time): compare it with what the twin predicted *for the sample time using
          only results known at the sample time* (-> drift detector, stored comparison), then let the
          soft sensor assimilate it at the sample time;
-      4. if it is a lab lutum / organic-carbon result: pass it to the soft sensor (needed for the
-         soil-type correction of the quality class);
-      5. every `estimate_interval` of simulated time per station, produce a fresh estimate.
+      4. if it is a lab lutum / organic-carbon result: keep it (median of the last `property_window`
+         results is used for the soil-type correction of the quality class) and pass it to the soft sensor;
+      5. every `estimate_interval` of simulated time per station, produce a fresh estimate and, with a
+         `quality` assessor, the probabilities of each quality class / dredging use case (with an alert
+         when the most likely water-bed class changes, if `class_alerts`).
     """
 
     def __init__(
@@ -44,6 +49,10 @@ class DigitalTwin:
         drift_detector: DriftDetector | None = None,
         estimate_interval: timedelta = timedelta(hours=6),
         reference: SoftSensor | None = None,
+        quality: QualityAssessor | None = None,
+        property_window: int = 5,
+        class_alerts: bool = True,
+        alert_min_prob: float = 0.6,
     ) -> None:
         """`reference`: a second soft sensor run alongside (same messages, same lab delays), only so
         the dashboard can show how the twin compares with it live. It does not affect the twin."""
@@ -57,6 +66,26 @@ class DigitalTwin:
         self.reference = reference
         self._modelled = {s.id for s in network.modelled_stations()}
         self._last_estimate: dict[str, datetime] = {}
+        self.quality = quality
+        self.class_alerts = class_alerts
+        self.alert_min_prob = alert_min_prob
+        self._props: dict[str, dict[str, deque[float]]] = {}
+        self._property_window = property_window
+        self._alerted_class: dict[str, str] = {}
+
+    def preload_properties(self, station: str, prop: str, values: list[float]) -> None:
+        """Lab lutum / organic-carbon results from before the replay (oldest first), so the first quality
+        assessments use the sediment's own properties instead of standard soil. Past data: no leakage."""
+        for v in values:
+            self._observe_property(station, prop, v)
+
+    def _observe_property(self, station: str, prop: str, value: float) -> None:
+        props = self._props.setdefault(station, {})
+        props.setdefault(prop, deque(maxlen=self._property_window)).append(value)
+
+    def sediment_properties(self, station: str) -> dict[str, float]:
+        """Median of the recent lab results per property ({} until there are any)."""
+        return {k: statistics.median(v) for k, v in self._props.get(station, {}).items() if v}
 
     def attach(self, broker: Broker, pattern: str = "rws/#") -> None:
         broker.subscribe(pattern, self.on_message)
@@ -78,6 +107,8 @@ class DigitalTwin:
         elif info.kind is SensorKind.SPM_METAL:
             self._handle_lab_metal(info, msg)
         elif info.kind is SensorKind.SPM_PROPERTY:
+            if not msg.censored:
+                self._observe_property(info.station, info.prop, msg.value)
             self.soft_sensor.assimilate_property(info.station, msg.time_utc, info.prop, msg.value, msg.censored)
         self._maybe_estimate(info.station, now)
 
@@ -118,10 +149,34 @@ class DigitalTwin:
         if est is not None:
             self.store.record_estimate(est)
             self._last_estimate[station] = t
+            self._assess_quality(est)
             if self.reference is not None:
                 ref = self._predict(station, t, feats, sensor=self.reference)
                 if ref is not None:
                     self.store.record_reference_estimate(ref)
+
+    def _assess_quality(self, est: MetalEstimate) -> None:
+        if self.quality is None:
+            return
+        props = self.sediment_properties(est.station)
+        q = self.quality.assess(est, props.get("lutum"), props.get("corg"))
+        self.store.record_quality(q)
+        if not self.class_alerts:
+            return
+        cls = q.most_likely("water")
+        prev = self._alerted_class.get(est.station)
+        if cls == prev or q.water_class[cls] < self.alert_min_prob:
+            return
+        self._alerted_class[est.station] = cls
+        if prev is None:                      # first confident class: the baseline, not a change
+            return
+        order = list(q.water_class)
+        worse = order.index(cls) > order.index(prev)
+        self.store.record_alert(Alert(
+            time_utc=est.time_utc, station=est.station, kind="class_change",
+            message=f"Most likely water-bed class now '{cls}' (p={q.water_class[cls]:.0%}), was '{prev}'",
+            severity="warning" if worse else "info",
+        ))
 
     def _features(self, station: str, t: datetime) -> dict[str, float]:
         return self.feature_builder.features(station, t) if self.feature_builder else {}

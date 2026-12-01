@@ -11,10 +11,13 @@ import threading
 from collections import defaultdict, deque
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
 from rdt.messaging.messages import SensorMessage
 from rdt.softsensor.estimate import MetalEstimate
+
+if TYPE_CHECKING:
+    from rdt.quality import QualityAssessment
 
 
 @dataclass(frozen=True)
@@ -39,7 +42,7 @@ class LabComparison:
     lower: float
     upper: float
     censored: bool
-    reference_median: float | None = None   # what the reference model (last lab value) predicted
+    reference_median: float | None = None   # what the reference model (config softsensor.reference) predicted
 
 
 class StateStore(Protocol):
@@ -48,6 +51,7 @@ class StateStore(Protocol):
     def record_reference_estimate(self, est: MetalEstimate) -> None: ...
     def record_comparison(self, cmp: LabComparison) -> None: ...
     def record_alert(self, alert: Alert) -> None: ...
+    def record_quality(self, q: QualityAssessment) -> None: ...
     def set_sim_time(self, t: datetime) -> None: ...
 
     def sim_time(self) -> datetime | None: ...
@@ -57,6 +61,7 @@ class StateStore(Protocol):
     def reference_estimates(self, station: str) -> list[MetalEstimate]: ...
     def comparisons(self, station: str) -> list[LabComparison]: ...
     def alerts(self, limit: int = 50) -> list[Alert]: ...
+    def quality(self, station: str) -> list[QualityAssessment]: ...
 
 
 class InMemoryStateStore:
@@ -69,6 +74,7 @@ class InMemoryStateStore:
         self._ref_estimates: dict[str, deque[MetalEstimate]] = defaultdict(lambda: deque(maxlen=history_maxlen))
         self._comparisons: dict[str, list[LabComparison]] = defaultdict(list)
         self._alerts: deque[Alert] = deque(maxlen=1000)
+        self._quality: dict[str, deque[QualityAssessment]] = defaultdict(lambda: deque(maxlen=history_maxlen))
         self._sim_time: datetime | None = None
 
     # -- writes ---------------------------------------------------------------------------
@@ -91,6 +97,10 @@ class InMemoryStateStore:
     def record_alert(self, alert: Alert) -> None:
         with self._lock:
             self._alerts.append(alert)
+
+    def record_quality(self, q: QualityAssessment) -> None:
+        with self._lock:
+            self._quality[q.station].append(q)
 
     def set_sim_time(self, t: datetime) -> None:
         with self._lock:
@@ -135,3 +145,7 @@ class InMemoryStateStore:
     def alerts(self, limit: int = 50) -> list[Alert]:
         with self._lock:
             return list(self._alerts)[-limit:][::-1]
+
+    def quality(self, station: str) -> list[QualityAssessment]:
+        with self._lock:
+            return list(self._quality.get(station, ()))
