@@ -67,7 +67,7 @@ def test_class_boundaries_inclusive(qa):
 
 
 def test_worst_metal_decides(qa):
-    x = qa.table.loc[list(M), "aw2000"].to_numpy(float)
+    x = qa.table.loc[list(M), "aw2000"].to_numpy(float, copy=True)
     x[4] = 2500                                       # Zn above water_matig (2000) -> sterk
     water, land, allowed, _ = qa.assess_draws(_one(x), M, 25, 10)
     assert water["heavily contaminated"] == 1 and land["heavily contaminated"] == 1

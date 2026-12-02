@@ -83,7 +83,7 @@ def features_table(readings: pd.DataFrame, station: str, times: Iterable, names:
     series = {}
     for kind in PREFIX_TO_SENSOR.values():
         r = readings[readings["sensor_id"] == f"{station}_{kind}"].sort_values("time_utc")
-        series[kind] = (pd.DatetimeIndex(r["time_utc"]).asi8.tolist(), r["value"].to_numpy(float).tolist())
+        series[kind] = (pd.DatetimeIndex(r["time_utc"]).as_unit("ns").asi8.tolist(), r["value"].to_numpy(float).tolist())
     times = list(times)
     return pd.DataFrame([compute_features(series, t, names) for t in times], columns=list(names),
                         index=pd.DatetimeIndex(times, name="time_utc"))
