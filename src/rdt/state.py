@@ -56,11 +56,28 @@ class LabComparison:
         return self.known_utc or self.time_utc
 
 
+@dataclass(frozen=True)
+class ClassComparison:
+    """A lab sample's water-bed class against the class probabilities predicted for its sample time
+    (rdt/monitoring/classes.py). `probabilities`: as the twin showed them (the lutum / organic matter it was
+    using then; None before the first quality assessment); `probabilities_own_properties`: with the sample's
+    own lutum / organic matter; `reference_probabilities`: the reference model, as `probabilities`."""
+
+    time_utc: datetime
+    station: str
+    observed: str
+    probabilities: dict[str, float] | None
+    probabilities_own_properties: dict[str, float]
+    reference_probabilities: dict[str, float] | None = None
+    known_utc: datetime | None = None       # when the last result of the sample arrived
+
+
 class StateStore(Protocol):
     def record_reading(self, msg: SensorMessage) -> None: ...
     def record_estimate(self, est: MetalEstimate) -> None: ...
     def record_reference_estimate(self, est: MetalEstimate) -> None: ...
     def record_comparison(self, cmp: LabComparison) -> None: ...
+    def record_class_comparison(self, cmp: ClassComparison) -> None: ...
     def record_alert(self, alert: Alert) -> None: ...
     def record_quality(self, q: QualityAssessment) -> None: ...
     def set_sim_time(self, t: datetime) -> None: ...
@@ -71,6 +88,7 @@ class StateStore(Protocol):
     def estimates(self, station: str) -> list[MetalEstimate]: ...
     def reference_estimates(self, station: str) -> list[MetalEstimate]: ...
     def comparisons(self, station: str) -> list[LabComparison]: ...
+    def class_comparisons(self, station: str) -> list[ClassComparison]: ...
     def alerts(self, limit: int = 50) -> list[Alert]: ...
     def quality(self, station: str) -> list[QualityAssessment]: ...
 
@@ -84,6 +102,7 @@ class InMemoryStateStore:
         self._estimates: dict[str, deque[MetalEstimate]] = defaultdict(lambda: deque(maxlen=history_maxlen))
         self._ref_estimates: dict[str, deque[MetalEstimate]] = defaultdict(lambda: deque(maxlen=history_maxlen))
         self._comparisons: dict[str, list[LabComparison]] = defaultdict(list)
+        self._class_comparisons: dict[str, list[ClassComparison]] = defaultdict(list)
         self._alerts: deque[Alert] = deque(maxlen=1000)
         self._quality: dict[str, deque[QualityAssessment]] = defaultdict(lambda: deque(maxlen=history_maxlen))
         self._sim_time: datetime | None = None
@@ -104,6 +123,10 @@ class InMemoryStateStore:
     def record_comparison(self, cmp: LabComparison) -> None:
         with self._lock:
             self._comparisons[cmp.station].append(cmp)
+
+    def record_class_comparison(self, cmp: ClassComparison) -> None:
+        with self._lock:
+            self._class_comparisons[cmp.station].append(cmp)
 
     def record_alert(self, alert: Alert) -> None:
         with self._lock:
@@ -152,6 +175,10 @@ class InMemoryStateStore:
     def comparisons(self, station: str) -> list[LabComparison]:
         with self._lock:
             return list(self._comparisons.get(station, ()))
+
+    def class_comparisons(self, station: str) -> list[ClassComparison]:
+        with self._lock:
+            return list(self._class_comparisons.get(station, ()))
 
     def alerts(self, limit: int = 50) -> list[Alert]:
         with self._lock:

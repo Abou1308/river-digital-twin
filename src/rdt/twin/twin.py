@@ -12,11 +12,12 @@ from rdt.data.schema import SensorInfo, SensorKind
 from rdt.features.windows import FeatureBuilder
 from rdt.messaging.broker import Broker
 from rdt.messaging.messages import SensorMessage
+from rdt.monitoring.classes import ClassEvaluator
 from rdt.monitoring.drift import DriftDetector
 from rdt.softsensor.base import NotReadyError, SoftSensor
 from rdt.softsensor.estimate import MetalEstimate
 from rdt.twin.network import RiverNetwork
-from rdt.quality import QualityAssessor
+from rdt.quality import QualityAssessment, QualityAssessor
 from rdt.state import Alert, LabComparison, StateStore
 
 log = logging.getLogger(__name__)
@@ -37,7 +38,9 @@ class DigitalTwin:
          results is used for the soil-type correction of the quality class) and pass it to the soft sensor;
       5. every `estimate_interval` of simulated time per station, produce a fresh estimate and, with a
          `quality` assessor, the probabilities of each quality class / dredging use case (with an alert
-         when the most likely water-bed class changes, if `class_alerts`).
+         when the most likely water-bed class changes, if `class_alerts`);
+      6. once all metals, lutum and organic carbon of a lab sample are in: compare the sample's water-bed
+         class with the probabilities predicted for its sample time (`class_evaluator`).
     """
 
     def __init__(
@@ -54,6 +57,7 @@ class DigitalTwin:
         property_window: int = 5,
         class_alerts: bool = True,
         alert_min_prob: float = 0.6,
+        class_evaluator: ClassEvaluator | None = None,
     ) -> None:
         """`reference`: a second soft sensor run alongside (same messages, same lab delays), only so
         the dashboard can show how the twin compares with it live. It does not affect the twin."""
@@ -73,6 +77,7 @@ class DigitalTwin:
         self._props: dict[str, dict[str, deque[float]]] = {}
         self._property_window = property_window
         self._alerted_class: dict[str, str] = {}
+        self.class_evaluator = class_evaluator
 
     def preload_properties(self, station: str, prop: str, values: list[float]) -> None:
         """Lab lutum / organic-carbon results from before the replay (oldest first), so the first quality
@@ -111,6 +116,8 @@ class DigitalTwin:
             if not msg.censored:
                 self._observe_property(info.station, info.prop, msg.value)
             self.soft_sensor.assimilate_property(info.station, msg.time_utc, info.prop, msg.value, msg.censored)
+        if info.kind in (SensorKind.SPM_METAL, SensorKind.SPM_PROPERTY):
+            self._evaluate_class(info, msg)
         self._maybe_estimate(info.station, now)
 
     def _handle_lab_metal(self, info: SensorInfo, msg: SensorMessage) -> None:
@@ -141,6 +148,25 @@ class DigitalTwin:
             if s is not None:
                 s.assimilate(station, t, metal, msg.value, msg.censored, features=feats,
                              available_utc=msg.arrival_utc)
+
+    def _evaluate_class(self, info: SensorInfo, msg: SensorMessage) -> None:
+        if self.class_evaluator is None:
+            return
+        station, t = info.station, msg.time_utc
+        sample = self.class_evaluator.observe(station, t, info.metal or info.prop, msg.value)
+        if sample is None:
+            return
+        feats = self._features(station, t)
+        prior = self._predict(station, t, feats, as_of=t)
+        if prior is None:
+            return
+        ref = self._predict(station, t, feats, as_of=t, sensor=self.reference) if self.reference else None
+        self.store.record_class_comparison(self.class_evaluator.compare(
+            station, t, sample, prior, self._shown_quality(station, t), ref, known_utc=msg.arrival_utc))
+
+    def _shown_quality(self, station: str, t: datetime) -> QualityAssessment | None:
+        """The latest quality assessment at or before `t`: what the twin was showing then."""
+        return next((q for q in reversed(self.store.quality(station)) if q.time_utc <= t), None)
 
     def _maybe_estimate(self, station: str, t: datetime) -> None:
         last = self._last_estimate.get(station)

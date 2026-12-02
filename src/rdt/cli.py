@@ -49,6 +49,7 @@ def _run(args: argparse.Namespace) -> None:
                 print(f"   quality {last.time_utc:%Y-%m-%d}: most likely '{last.most_likely('water')}' "
                       f"(clay {last.lutum_pct:.0f}%, organic matter {last.om_pct:.0f}%); P(allowed): "
                       + ", ".join(f"{k} {v:.0%}" for k, v in last.allowed.items()))
+            _print_class_scores(system.store.class_comparisons(station))
         print(f"Alerts: {len(system.store.alerts(limit=10_000))}")
         return
 
@@ -64,6 +65,19 @@ def _run(args: argparse.Namespace) -> None:
                      replay_start=cfg.periods.replay_start.to_pydatetime(),
                      replay_finished=system.replayer.finished.is_set)
     app.run(host=cfg.dashboard.host, port=cfg.dashboard.port, debug=False)
+
+
+def _print_class_scores(comparisons) -> None:
+    """Water-bed class scores against the lab samples (rdt/monitoring/classes.py)."""
+    from rdt.monitoring.classes import SCORED, score_class_comparisons
+
+    labels = {"live": "twin", "own_properties": "twin with sample's own lutum/OM", "reference": "reference"}
+    for which, field in SCORED.items():
+        if all(getattr(c, field) is None for c in comparisons):
+            continue
+        s = score_class_comparisons(comparisons, which)
+        print(f"   class vs lab ({labels[which]}): {s['n']} samples, Brier {s['brier']:.3f}, "
+              f"accuracy {s['accuracy']:.0%}")
 
 
 def main(argv: list[str] | None = None) -> None:

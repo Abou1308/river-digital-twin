@@ -14,6 +14,7 @@ from rdt.data.schema import SEDIMENT_PROPERTIES, SensorInfo, SensorKind
 from rdt.features import LiveFeatureBuilder, max_window
 from rdt.messaging import Broker, make_broker
 from rdt.monitoring import CusumDetector, DriftDetector, IntervalExceedanceDetector
+from rdt.monitoring.classes import ClassEvaluator
 from rdt.quality import QualityAssessor
 from rdt.replay import Replayer, SimClock
 from rdt.softsensor import SoftSensor, build_table, make_soft_sensor
@@ -103,6 +104,7 @@ def build_system(cfg: Config, speed: float | None | str = "config") -> System:
         property_window=qc.property_window,
         class_alerts=qc.class_alerts,
         alert_min_prob=qc.alert_min_prob,
+        class_evaluator=ClassEvaluator(sc.metals, quality),
     )
     # Lutum / organic carbon for the soil-type correction: the lab results already received before the
     # replay starts (sampled more than the lab turnaround earlier), so the first assessments use them.

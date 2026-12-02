@@ -27,7 +27,7 @@
 | `features/` | Sensor-window inputs (only those in `softsensor.features`), same code offline and live; verified against `model_table.csv` | done |
 | `softsensor/` | `SoftSensor` contract, `MetalEstimate` (joint, log space; Student-t error shape for the Kalman); Kalman (main), ridge_log and persistence (references); `build_table` | done; evaluated in `analysis/04_soft_sensor_evaluation.py`, extra inputs tested in `analysis/05_model_tuning.py` (no gain), error shape checked in `analysis/06_interval_shape_check.py` |
 | `quality/` | Rbk 2022 / Bal thresholds (`rbk2022_metals.csv`), soil-type correction, Monte-Carlo class and use-case probabilities | done, see `docs/DREDGING_THRESHOLDS.md` |
-| `monitoring/` | Drift detection (CUSUM by default, or 3 misses in a row outside the 90% range; `monitoring.drift`), evaluation metrics | done |
+| `monitoring/` | Drift detection (CUSUM by default, or 3 misses in a row outside the 90% range; `monitoring.drift`), evaluation metrics, live class evaluation (`classes.py`: each lab sample's water-bed class vs the probabilities shown at its sample time, `StateStore.class_comparisons`) | done; scores printed by `rdt run --no-dashboard`, not yet on the dashboard |
 | `sampling/` | When to take a lab sample: `UncertaintyPolicy` (sample when the twin is < 70% sure of the water-bed class, or after 28 days) shown as dashboard advice; evaluated in analysis/07 (2021-24: half the samples, same class accuracy) | done; learned (RL) policy TODO |
 | `dashboard/` | Dash app + pure plotly figure builders | map, metal series with reference line and class limits, scoreboard, sensors, dredging use-case panel, alerts |
 | `runtime.py` | `build_system(cfg)` wires everything | done |
@@ -44,6 +44,6 @@
 ## Where to start building
 
 - **Soft sensor:** done (Kalman, see `softsensor/kalman.py` docstring). Lab results are streamed after an assumed turnaround (`softsensor.lab_delay_d`); the twin compares each result with its prediction for the sample time made with only the results known then.
-- **Quality:** done (`quality/classify.py`, `docs/DREDGING_THRESHOLDS.md`). The twin assesses every estimate (`StateStore.quality`) and alerts on class changes. Next: other substances, batch averaging (mean of several samples), class-level evaluation in `monitoring/evaluation.py`.
+- **Quality:** done (`quality/classify.py`, `docs/DREDGING_THRESHOLDS.md`). The twin assesses every estimate (`StateStore.quality`) and alerts on class changes. Next: other substances, batch averaging (mean of several samples).
 - **Representation model:** what a `Reach` carries (fluxes, travel time); validate against Keizersveer and Kampen.
 - **Dashboard:** reaches coloured by class (once the representation model propagates estimates).
