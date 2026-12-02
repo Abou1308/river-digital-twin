@@ -2,21 +2,24 @@
 
 from __future__ import annotations
 
+import threading
+from bisect import bisect_left
 from collections.abc import Callable
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 
 import pandas as pd
 import plotly.graph_objects as go
 
 from rdt.messaging.messages import SensorMessage
 from rdt.quality import LAND_CLASSES, USE_CASES, WATER_CLASSES, QualityAssessment
+from rdt.quality.classify import LIMIT_TESTS
 from rdt.softsensor.estimate import MetalEstimate
 from rdt.state import Alert, LabComparison
 from rdt.twin.network import RiverNetwork
 
 # Quality-class colours, best -> worst (Rbk 2022 class names); grey = no estimate yet.
-WATER_CLASS_COLOURS = dict(zip(WATER_CLASSES, ("#2e7d32", "#f2b705", "#e8730c", "#c62828")))
-LAND_CLASS_COLOURS = dict(zip(LAND_CLASSES, ("#2e7d32", "#8bbf3f", "#f2b705", "#e8730c", "#c62828")))
+WATER_CLASS_COLOURS = dict(zip(WATER_CLASSES, ("#2e7d32", "#f2b705", "#e8730c", "#6d3b1f")))
+LAND_CLASS_COLOURS = dict(zip(LAND_CLASSES, ("#2e7d32", "#8bbf3f", "#f2b705", "#e8730c", "#6d3b1f")))
 CLASS_COLOURS = {**WATER_CLASS_COLOURS, None: "#9e9e9e"}
 
 
@@ -72,9 +75,15 @@ class EstimateSeries:
         self.level = level
         self._n: dict[str, int] = {}
         self._rows: dict[str, dict[str, list[tuple]]] = {}
+        self._lock = threading.Lock()   # Dash serves requests in parallel threads; without it two
+                                        # overlapping redraws both append the same estimates
 
     def get(self, key: str, estimates: list[MetalEstimate], metal: str) -> list[tuple]:
         """[(ISO time, median, lower, upper)] for `metal`; `key` identifies the estimate stream."""
+        with self._lock:
+            return list(self._get(key, estimates, metal))
+
+    def _get(self, key: str, estimates: list[MetalEstimate], metal: str) -> list[tuple]:
         n = self._n.get(key, 0)
         if len(estimates) < n:                       # stream restarted / truncated: rebuild
             n, self._rows[key] = 0, {}
@@ -154,11 +163,16 @@ class DailyStats:
     def __init__(self) -> None:
         self._bins: dict[str, dict[date, list[float]]] = {}
         self._last: dict[str, datetime] = {}
+        self._lock = threading.Lock()   # see EstimateSeries
 
     def get(self, key: str, fetch: Callable[[datetime | None], list[SensorMessage]],
             keep: Callable[[float], bool] = lambda v: True) -> dict[date, list[float]]:
         """`fetch(since)` returns readings with time >= since (all if None); `keep` filters values
         (e.g. the twin's arrival rules). Returns {day: [sum, count, max]}."""
+        with self._lock:
+            return dict(self._get(key, fetch, keep))
+
+    def _get(self, key, fetch, keep) -> dict[date, list[float]]:
         bins = self._bins.setdefault(key, {})
         since = self._last.get(key)
         msgs = fetch(since)
@@ -240,12 +254,21 @@ def with_sensor_panels(metal_fig: Fig, panels: list[tuple[str, str, list, list]]
     return {"data": data, "layout": layout}
 
 
-def alerts_rows(alerts: list[Alert]) -> list[dict[str, str]]:
-    return [
-        {"time": a.time_utc.strftime("%Y-%m-%d %H:%M"), "station": a.station, "metal": (a.metal or "").upper(),
-         "kind": a.kind, "severity": a.severity, "message": a.message}
-        for a in alerts
-    ]
+RECENT_ALERTS = timedelta(days=30)
+
+
+def alerts_until(alerts: list[Alert], cut: datetime) -> list[Alert]:
+    """Alerts the twin had raised before `cut`, newest first."""
+    return sorted((a for a in alerts if a.raised_utc < cut), key=lambda a: a.raised_utc, reverse=True)
+
+
+def alert_light(alerts: list[Alert], cut: datetime) -> tuple[str, str]:
+    """(text, css class) of the alert light: red with a count when warnings were raised in the 30 days
+    before `cut`, green otherwise. Info alerts (e.g. the class got better) only go to the log."""
+    n = sum(1 for a in alerts if a.severity != "info" and cut - RECENT_ALERTS <= a.raised_utc < cut)
+    if n:
+        return f"{n} alert{'s' if n > 1 else ''} in the last 30 days", "light red"
+    return "No alerts", "light green"
 
 
 # --- live scoreboard: twin vs reference, over the lab results received so far ------------------
@@ -272,12 +295,11 @@ def scoreboard_rows(comparisons: list[LabComparison], metals: tuple[str, ...],
     for m in metals:
         g = df[df.metal == m] if not df.empty else df
         if g.empty:
-            out.append({"metal": m.upper(), "lab results": "0"})
+            out.append({"metal": m.upper(), "twin error (median)": "no lab results yet"})
             continue
         et, er = g.err_twin.median(), g.err_ref.median()
         out.append({
             "metal": m.upper(),
-            "lab results": str(len(g)),
             "twin error (median)": f"{et:.1f}%",
             f"{ref_name} error (median)": f"{er:.1f}%",
             "twin closer": f"{g.closer.mean() * 100:.0f}% of results",
@@ -308,27 +330,41 @@ def running_error(comparisons: list[LabComparison], metal: str, ref_name: str = 
 
 # --- quality classes and dredging use cases -----------------------------------------------------
 
+# Plain names for the two Rbk tables (shown on the dashboard), with the official table in the hover.
+CLASS_ROWS = (("land", "On land", "Rbk table 1 (land)"), ("water", "In water", "Rbk table 2 (water bed)"))
+_DARK_TEXT = {"#f2b705", "#8bbf3f"}          # light segments get dark text
+
+
 def class_bars(q: QualityAssessment | None) -> go.Figure:
-    """Current class probabilities as two 100% bars: water-bed classes (Rbk tabel 2) and land classes
-    (tabel 1). Segment width = probability that a lab sample taken now would fall in that class."""
+    """Class probabilities on one day as two 100% bars: one for putting the sediment back in water (Rbk
+    tabel 2), one for using it on land (tabel 1). Both use the same colour order, green (cleanest class) to
+    red (most contaminated); the class names are written inside the segments, so there is no legend."""
     fig = go.Figure()
     if q is not None:
-        rows = [("Land (table 1)", q.land_class, LAND_CLASS_COLOURS),
-                ("Water bed (table 2)", q.water_class, WATER_CLASS_COLOURS)]
-        for label, probs, colours in rows:
+        for view, label, table in CLASS_ROWS:
+            probs = q.water_class if view == "water" else q.land_class
+            colours = WATER_CLASS_COLOURS if view == "water" else LAND_CLASS_COLOURS
             for cls, p in probs.items():
+                text = f"{cls} {p:.0%}" if p >= 0.25 else f"{p:.0%}" if p >= 0.06 else ""
                 fig.add_trace(go.Bar(
-                    y=[label], x=[p * 100], orientation="h", name=cls, marker={"color": colours[cls]},
-                    text=[f"{p:.0%}" if p >= 0.06 else ""], textposition="inside", insidetextanchor="middle",
-                    hovertemplate=f"{cls}: %{{x:.0f}}%<extra></extra>", legendgroup=label,
-                    legendgrouptitle={"text": label.split(" (")[0] + ":"}))
-    fig.update_layout(barmode="stack", margin={"l": 140, "r": 16, "t": 10, "b": 10}, uirevision="bars",
-                      xaxis={**AXIS, "range": [0, 100], "title": {"text": "probability (%)"}},
-                      yaxis={**AXIS, "ticks": ""},
-                      legend={"orientation": "h", "x": 0, "y": -0.35, "yanchor": "top", "font": {"size": 11},
-                              "traceorder": "grouped", "groupclick": "toggleitem", "tracegroupgap": 4},
-                      **THEME)
+                    y=[label], x=[p * 100], orientation="h", marker={"color": colours[cls],
+                                                                      "line": {"color": "#ffffff", "width": 1}},
+                    text=[text], textposition="inside", insidetextanchor="middle", textangle=0,
+                    textfont={"color": "#14273a" if colours[cls] in _DARK_TEXT else "#ffffff"},
+                    hovertemplate=f"<b>{label}</b> ({table})<br>{cls}: %{{x:.0f}}% chance<extra></extra>"))
+    fig.update_layout(barmode="stack", showlegend=False, margin={"l": 80, "r": 16, "t": 6, "b": 36},
+                      uirevision="bars", bargap=0.3,
+                      xaxis={**AXIS, "range": [0, 100], "title": {"text": "chance (%)"}},
+                      yaxis={**AXIS, "ticks": ""}, **THEME)
     return fig
+
+
+def class_summary(q: QualityAssessment | None) -> str:
+    if q is None:
+        return "No estimate yet for this day."
+    w, land = q.most_likely("water"), q.most_likely("land")
+    return (f"Most likely in water: '{w}' ({q.water_class[w]:.0%} chance). "
+            f"On land: '{land}' ({q.land_class[land]:.0%} chance).")
 
 
 # Options of the probability-over-time chart: value -> label.
@@ -342,9 +378,14 @@ class QualitySeries:
     def __init__(self) -> None:
         self._n: dict[str, int] = {}
         self._rows: dict[str, dict[str, list]] = {}
+        self._lock = threading.Lock()   # see EstimateSeries
 
     def get(self, key: str, qs: list[QualityAssessment]) -> dict[str, list]:
         """{"t": [ISO times], "water:<class>": [p], "land:<class>": [p], "<use case>": [p]}."""
+        with self._lock:
+            return {k: list(v) for k, v in self._get(key, qs).items()}
+
+    def _get(self, key: str, qs: list[QualityAssessment]) -> dict[str, list]:
         n = self._n.get(key, 0)
         if len(qs) < n:
             n, self._rows[key] = 0, {}
@@ -361,7 +402,7 @@ class QualitySeries:
         return rows
 
 
-def quality_timeline(rows: dict[str, list], view: str) -> Fig:
+def quality_timeline(rows: dict[str, list], view: str, day: datetime | None = None) -> Fig:
     """Class probabilities as stacked areas over time (best class at the bottom), or the probability that
     one use case is allowed, as a line."""
     t = rows.get("t", [])
@@ -382,31 +423,114 @@ def quality_timeline(rows: dict[str, list], view: str) -> Fig:
               "margin": {"l": 60, "r": 16, "t": 30, "b": 36}, "hovermode": "x unified",
               "legend": {"orientation": "h", "y": 1.02, "yanchor": "bottom", "font": {"size": 11}},
               "uirevision": view}
-    return {"data": data, "layout": layout}
+    fig = {"data": data, "layout": layout}
+    return mark_day(fig, day) if day is not None else fig
 
 
 def verdict(p: float) -> str:
     return "likely" if p >= 0.9 else "unlikely" if p <= 0.1 else "uncertain"
 
 
-def use_case_rows(q: QualityAssessment | None) -> list[dict[str, str]]:
-    """Per dredging use case: probability that a sample taken now meets the metal requirements, the metal
-    most likely to block it, and the rule."""
-    if q is None:
-        return []
-    out = []
-    for u in USE_CASES:
-        p = q.allowed[u.id]
-        lim = q.limiting.get(u.id)
-        out.append({
-            "use case": u.label,
-            "P(allowed)": f"{p:.0%}",
-            "verdict": verdict(p),
-            "blocking metal": f"{lim[0].upper()} (fails in {lim[1]:.0%})" if lim else "-",
-            "rule": u.legal,
-            "note": u.caveat,
-        })
-    return out
+VERDICT_TEXT = {"likely": "yes", "uncertain": "not sure", "unlikely": "no"}
+
+
+VERDICT_COLOURS = {"likely": "#2e7d32", "uncertain": "#f2b705", "unlikely": "#c62828"}
+
+
+# The two use-case charts: uses in water and uses on land (use case id -> short name on the chart; the
+# full name and legal rule are in the hover).
+WATER_USES = {"water_bed": "On the water bed", "spread_fresh": "Spread in fresh water",
+              "spread_salt": "Spread in salt water", "gbt_water": "Large-scale fill in water"}
+LAND_USES = {"land_landbouw": "Farmland / nature", "land_wonen": "Residential land",
+             "land_industrie": "Industrial land", "spread_land": "Spread on nearby land",
+             "gbt_land": "Large-scale fill on land"}
+
+
+def use_case_bars(q: QualityAssessment | None, uses: dict[str, str] | None = None) -> go.Figure:
+    """Per dredging use case: probability that a sample taken now meets the metal requirements, coloured by
+    verdict (likely >= 90%, unlikely <= 10%). Hover: the metal most likely to block it and the legal rule.
+    `uses`: {use case id: name on the chart}, in display order (default: all, with their full names)."""
+    fig = go.Figure()
+    by_id = {u.id: u for u in USE_CASES}
+    uses = uses or {u.id: u.label for u in USE_CASES}
+    if q is not None:
+        labels, ps, colours, texts, hovers = [], [], [], [], []
+        for uid, name in reversed(list(uses.items())):     # first use case at the top
+            u = by_id[uid]
+            p = q.allowed[u.id]
+            lim = q.limiting.get(u.id)
+            block = f"{lim[0].upper()} fails in {lim[1]:.0%}" if lim else "no metal fails"
+            labels.append(name)
+            ps.append(p * 100)
+            colours.append(VERDICT_COLOURS[verdict(p)])
+            texts.append(f"{p:.0%} · {VERDICT_TEXT[verdict(p)]}"
+                         + (f" · too much {lim[0].capitalize()}" if lim and p < 0.9 else ""))
+            hovers.append(f"<b>{u.label}</b><br>{p:.0%} chance the metals are within the limits<br>{block}<br>{u.legal}"
+                          + (f"<br><i>{u.caveat}</i>" if u.caveat else ""))
+        fig.add_trace(go.Bar(y=labels, x=ps, orientation="h", marker={"color": colours}, text=texts,
+                             textposition="outside", cliponaxis=False, customdata=hovers,
+                             hovertemplate="%{customdata}<extra></extra>"))
+    fig.update_layout(margin={"l": 8, "r": 190, "t": 10, "b": 36}, uirevision="use-cases", showlegend=False,
+                      xaxis={**AXIS, "range": [0, 100], "title": {"text": "chance within the limits (%)"}},
+                      yaxis={**AXIS, "ticks": "", "automargin": True}, bargap=0.35, **THEME)
+    return fig
+
+
+USE_CASE_NOTE = ("Chance that a lab sample of the suspended sediment taken on this day would meet the metal limits "
+                 "(Cd, Cu, Ni, Pb, Zn only) of the Dutch Soil Quality Regulation 2022 (Rbk) and Environmental "
+                 "Activities Decree (Bal). A real batch is also tested for other substances, so 'likely' is "
+                 "necessary, not sufficient. Rules per use case: docs/DREDGING_THRESHOLDS.md.")
+
+
+def fmt(v: float) -> str:
+    """A concentration in mg/kg with sensible digits: 2,186 · 56 · 4.2 · 0.6."""
+    return f"{v:,.0f}" if v >= 10 else f"{v:,.1f}"
+
+
+# The rule behind each use case in plain words (the legal source is in USE_CASES).
+RULE_TEXT = {
+    "water_bed": "at most 'moderately contaminated'",
+    "spread_fresh": "fresh-water spreading limits",
+    "spread_salt": "salt-water spreading limits (measured values; 2 metals may go up to 1.5x)",
+    "gbt_water": "low-emission limits and at most 'moderately contaminated'",
+    "land_landbouw": "'agriculture / nature' (clean)",
+    "land_wonen": "at most 'residential'",
+    "land_industrie": "at most 'industrial'",
+    "spread_land": "limits for spreading on nearby land",
+    "gbt_land": "low-emission limits and at most 'industrial'",
+}
+
+
+def limit_table(assessor, q: QualityAssessment | None, estimates: dict[str, tuple[float, float, float]],
+                metals: tuple[str, ...]) -> tuple[list[dict], list[dict], str]:
+    """The numbers behind the use-case charts, for checking: per use case the limit of each metal as a
+    measured concentration at this day's clay / organic matter (the stricter one if a rule has two), with
+    ✓ / ✗ for the twin's median. Returns (rows, columns, note) for a DataTable."""
+    if q is None or assessor is None:
+        return [], [], ""
+    ms = [m for m in metals if m in assessor.table.index]
+    by_id = {u.id: u for u in USE_CASES}
+    rows = [{"use": "Twin's estimate on this day", "rule": "median (90% range)",
+             **{m: f"{fmt(estimates[m][0])} ({fmt(estimates[m][1])}–{fmt(estimates[m][2])})"
+                for m in ms if m in estimates}, "source": ""}]
+    for uid, name in {**WATER_USES, **LAND_USES}.items():
+        row = {"use": name, "rule": RULE_TEXT[uid], "source": by_id[uid].legal}
+        for m in ms:
+            if uid == "spread_salt":                       # tested on measured values (no soil correction)
+                lim = float(assessor.table.at[m, "spread_salt"])
+            else:
+                lim = min(assessor.measured_limit(m, c, q.lutum_pct, q.om_pct) for c in LIMIT_TESTS[uid])
+            mark = "" if m not in estimates else (" ✓" if estimates[m][0] <= lim else " ✗")
+            row[m] = fmt(lim) + mark
+        rows.append(row)
+    columns = ([{"name": "Use", "id": "use"}, {"name": "Rule", "id": "rule"}]
+               + [{"name": f"{m.capitalize()} (mg/kg)", "id": m} for m in ms]
+               + [{"name": "Legal source", "id": "source"}])
+    note = (f"Limits are converted to this day's clay ({q.lutum_pct:.0f}%) and organic matter ({q.om_pct:.0f}%), "
+            "so they compare directly with a lab result. ✓ = the twin's estimate is below the limit, ✗ = above. "
+            "A use is allowed only if every metal is below its limit. The chance in the charts also counts the "
+            "uncertainty of the estimate (the 90% range), so it can be below 100% even when every metal has a ✓.")
+    return rows, columns, note
 
 
 def quality_summary(q: QualityAssessment | None, property_window: int, corg_to_om: float) -> str:
@@ -419,3 +543,50 @@ def quality_summary(q: QualityAssessment | None, property_window: int, corg_to_o
     return (f"{q.time_utc:%Y-%m-%d %H:%M} UTC · most likely water-bed class: {w} ({q.water_class[w]:.0%}) · "
             f"land class: {land} ({q.land_class[land]:.0%}) · soil-type correction with "
             f"{q.lutum_pct:.0f}% clay (<2 µm), {q.om_pct:.0f}% organic matter ({basis}).")
+
+
+# --- lab-sampling advice -----------------------------------------------------------------------
+
+def sampling_advice(policy, q: QualityAssessment | None, now: datetime | None,
+                    last_sample: datetime | None) -> tuple[str, str, str, str]:
+    """(headline, explanation, css class, hover text with the rule) for the "take a lab sample now?" box.
+    `last_sample`: sample time of the newest lab result received (samples at the lab are not yet known)."""
+    if policy is None or now is None:
+        return "", "", "advice hidden", ""
+    rec = policy.recommend(now, q, last_sample)
+    since = (f"last lab sample {(now - last_sample).days} days ago"
+             if last_sample is not None else "no lab result yet")
+    rule = (f"Rule: advise a sample when the twin is less than {policy.confidence:.0%} sure of the water-bed "
+            f"class, or when the newest lab sample is {policy.max_gap.days} days old.")
+    body = f"{rec.reason[0].upper()}{rec.reason[1:]} · {since}"
+    if rec.sample:
+        return "Lab sample recommended", body, "advice go", rule
+    return "No lab sample needed now", body, "advice ok", rule
+
+
+# --- day-by-day viewer: every panel shows what the twin knew at the end of the chosen day --------
+
+def day_cutoff(start: datetime, day: int) -> datetime:
+    """End of replay day `day` (0 = the first day). Panels show only what was known before this moment."""
+    first = datetime.combine(start.date(), time(), tzinfo=start.tzinfo)
+    return first + timedelta(days=day + 1)
+
+
+def rows_until(rows: list[tuple], cut: datetime) -> list[tuple]:
+    """Rows [(ISO time, ...)] from `EstimateSeries.get` (sorted by time) before `cut`."""
+    return rows[:bisect_left(rows, cut.isoformat(), key=lambda r: r[0])]
+
+
+def series_until(rows: dict[str, list], cut: datetime) -> dict[str, list]:
+    """Columns from `QualitySeries.get` cut at the first time >= `cut`."""
+    n = bisect_left(rows.get("t", []), cut.isoformat())
+    return {k: v[:n] for k, v in rows.items()}
+
+
+def mark_day(fig: Fig, cut: datetime) -> Fig:
+    """Vertical line at the end of the viewed day, across all panels of the figure."""
+    layout = fig["layout"]
+    layout["shapes"] = [*layout.get("shapes", []), {
+        "type": "line", "xref": "x", "yref": "paper", "x0": cut.isoformat(), "x1": cut.isoformat(),
+        "y0": 0, "y1": 1, "line": {"color": "#d9480f", "width": 1.5}}]
+    return fig

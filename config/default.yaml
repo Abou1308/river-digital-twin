@@ -13,7 +13,8 @@ periods:
   replay_end: "2025-01-01T00:00:00Z"      # eval_primary; 2025 is eval_secondary
 
 replay:
-  speed: 86400          # simulated seconds per wall-clock second (86400 = 1 day/s); null = as fast as possible
+  speed: 86400          # simulated s per wall s for headless runs (null = as fast as possible); with the dashboard
+                        # the replay is computed as fast as possible and the day viewer sets the pace
   tiers: [core]         # sensor tiers from sensors.csv to stream: core, optional
 
 broker:
@@ -66,6 +67,12 @@ quality:
   n_draws: 4000               # Monte Carlo draws per assessment
   class_alerts: true          # alert when the most likely water-bed class changes ...
   alert_min_prob: 0.6         # ... to a class with at least this probability
+
+sampling:
+  # Dashboard advice "take a lab sample now?" (analysis/07_sampling_policy.py). Chosen on 2018-2020:
+  # on 2021-2024 this used half the samples with the same water-bed class accuracy.
+  confidence: 0.7             # advise a sample when the twin is less than 70% sure of the water-bed class
+  max_gap_d: 28               # ... or when the last lab sample is 28 days old
 
 dashboard:
   host: 127.0.0.1

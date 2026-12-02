@@ -25,3 +25,4 @@ course/
 # Only the description file is tracked.
 data/raw/dataset/*
 !data/raw/dataset/DATASET.md
+.claude/worktrees/

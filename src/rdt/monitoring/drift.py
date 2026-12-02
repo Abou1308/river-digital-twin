@@ -55,6 +55,7 @@ class IntervalExceedanceDetector(DriftDetector):
                 metal=metal,
                 kind="drift",
                 severity="warning",
-                message=f"{metal.upper()} outside prediction interval {self.k}x in a row (last z={z:+.1f})",
+                message=(f"{metal.upper()}: the last {self.k} lab results all fell outside the twin's 90% range "
+                         f"(last one {z:+.1f} standard deviations off). The model may need a check."),
             )
         return None

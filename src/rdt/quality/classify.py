@@ -83,7 +83,7 @@ USE_CASES: tuple[UseCase, ...] = (
             "leaching test (table 3a, col. 3) not covered"),
 )
 # Use cases that are simple "every metal at or below these standard-soil limits" tests.
-_LIMIT_TESTS: dict[str, tuple[str, ...]] = {
+LIMIT_TESTS: dict[str, tuple[str, ...]] = {
     "spread_fresh": ("spread_fresh",),
     "spread_land": ("spread_land",),
     "water_bed": ("water_matig",),
@@ -202,7 +202,7 @@ class QualityAssessor:
 
         allowed: dict[str, float] = {}
         limiting: dict[str, tuple[str, float] | None] = {}
-        for uc, cols in _LIMIT_TESTS.items():
+        for uc, cols in LIMIT_TESTS.items():
             ok_metal = std <= lim[cols[0]]
             for c in cols[1:]:
                 ok_metal &= std <= lim[c]

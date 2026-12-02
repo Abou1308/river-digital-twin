@@ -10,7 +10,7 @@
                                            ├─ FeatureBuilder    live window features
                                            ├─ DriftDetector     lab result vs prediction
                                            ├─ quality           class probabilities, reuse options
-                                           └─ SamplingPolicy    (exploratory) when to sample
+                                           └─ SamplingPolicy    "take a lab sample now?" advice
 ```
 
 ## Packages (`src/rdt/`)
@@ -28,7 +28,7 @@
 | `softsensor/` | `SoftSensor` contract, `MetalEstimate` (joint, log space; Student-t error shape for the Kalman); Kalman (main), ridge_log and persistence (references); `build_table` | done; evaluated in `analysis/04_soft_sensor_evaluation.py`, extra inputs tested in `analysis/05_model_tuning.py` (no gain), error shape checked in `analysis/06_interval_shape_check.py` |
 | `quality/` | Rbk 2022 / Bal thresholds (`rbk2022_metals.csv`), soil-type correction, Monte-Carlo class and use-case probabilities | done, see `docs/DREDGING_THRESHOLDS.md` |
 | `monitoring/` | Drift detection, evaluation metrics | simple detector + metrics done; CUSUM TODO |
-| `sampling/` | Sampling policies (RL track) | fixed-interval done; RL TODO |
+| `sampling/` | When to take a lab sample: `UncertaintyPolicy` (sample when the twin is < 70% sure of the water-bed class, or after 28 days) shown as dashboard advice; evaluated in analysis/07 (2021-24: half the samples, same class accuracy) | done; learned (RL) policy TODO |
 | `dashboard/` | Dash app + pure plotly figure builders | map, metal series with reference line and class limits, scoreboard, sensors, dredging use-case panel, alerts |
 | `runtime.py` | `build_system(cfg)` wires everything | done |
 | `cli.py` | `rdt info`, `rdt run` | done |

@@ -65,6 +65,13 @@ class QualityConfig:
 
 
 @dataclass(frozen=True)
+class SamplingConfig:
+    """Lab-sampling advice (rdt/sampling, analysis/07_sampling_policy.py; values chosen on 2018-2020)."""
+    confidence: float = 0.7             # advise a sample when the most likely water-bed class is below this
+    max_gap_d: float = 28               # ... or when the last lab sample is this many days old
+
+
+@dataclass(frozen=True)
 class DashboardConfig:
     host: str
     port: int
@@ -83,6 +90,7 @@ class Config:
     reaches: list[dict[str, Any]]
     dashboard: DashboardConfig
     quality: QualityConfig = QualityConfig()
+    sampling: SamplingConfig = SamplingConfig()
 
 
 def _ts(value: str) -> pd.Timestamp:
@@ -118,4 +126,5 @@ def load_config(path: str | Path | None = None) -> Config:
         reaches=raw.get("reaches", []),
         dashboard=DashboardConfig(**raw["dashboard"]),
         quality=QualityConfig(**(raw.get("quality") or {})),
+        sampling=SamplingConfig(**(raw.get("sampling") or {})),
     )

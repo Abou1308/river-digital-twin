@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import dataclasses
 import statistics
 from collections import deque
 from datetime import datetime, timedelta
@@ -129,12 +130,13 @@ class DigitalTwin:
                 upper=hi[metal],
                 censored=msg.censored,
                 reference_median=ref.median()[metal] if ref is not None else None,
+                known_utc=msg.arrival_utc,
             )
             self.store.record_comparison(cmp)
             if self.drift_detector is not None:
                 alert = self.drift_detector.observe(prior, metal, msg.value, msg.censored)
                 if alert is not None:
-                    self.store.record_alert(alert)
+                    self.store.record_alert(dataclasses.replace(alert, known_utc=msg.arrival_utc))
         for s in (self.soft_sensor, self.reference):
             if s is not None:
                 s.assimilate(station, t, metal, msg.value, msg.censored, features=feats,
@@ -174,7 +176,8 @@ class DigitalTwin:
         worse = order.index(cls) > order.index(prev)
         self.store.record_alert(Alert(
             time_utc=est.time_utc, station=est.station, kind="class_change",
-            message=f"Most likely water-bed class now '{cls}' (p={q.water_class[cls]:.0%}), was '{prev}'",
+            message=(f"Sediment quality got {'worse' if worse else 'better'}: now most likely '{cls}' "
+                     f"({q.water_class[cls]:.0%} chance), was '{prev}'"),
             severity="warning" if worse else "info",
         ))
 

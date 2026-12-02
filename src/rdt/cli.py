@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import logging
 import time
+from datetime import timedelta
 
 from rdt.config import load_config
 
@@ -25,7 +26,10 @@ def _run(args: argparse.Namespace) -> None:
     from rdt.runtime import build_system
 
     cfg = load_config(args.config)
-    speed = "config" if args.speed is None else (None if args.speed <= 0 else args.speed)
+    # With the dashboard, the replay is computed as fast as possible and the dashboard's day viewer sets the
+    # pace (play / pause / step); without it, the config speed applies. --speed overrides both.
+    default = "config" if args.no_dashboard else None
+    speed = default if args.speed is None else (None if args.speed <= 0 else args.speed)
     system = build_system(cfg, speed=speed)
 
     if args.no_dashboard:
@@ -49,12 +53,16 @@ def _run(args: argparse.Namespace) -> None:
         return
 
     from rdt.dashboard import create_app
+    from rdt.sampling import UncertaintyPolicy
 
     system.replayer.start()
     app = create_app(system.store, system.network, cfg.softsensor.metals, system.quality, cfg.dashboard.refresh_ms,
                      units={sid: info.unit for sid, info in system.catalog.items()},
                      features=tuple(cfg.softsensor.features), reference=cfg.softsensor.reference,
-                     property_window=cfg.quality.property_window)
+                     property_window=cfg.quality.property_window,
+                     sampling=UncertaintyPolicy(cfg.sampling.confidence, timedelta(days=cfg.sampling.max_gap_d)),
+                     replay_start=cfg.periods.replay_start.to_pydatetime(),
+                     replay_finished=system.replayer.finished.is_set)
     app.run(host=cfg.dashboard.host, port=cfg.dashboard.port, debug=False)
 
 
@@ -68,7 +76,8 @@ def main(argv: list[str] | None = None) -> None:
 
     run = sub.add_parser("run", help="Replay data through the twin (with dashboard by default)")
     run.add_argument("--speed", type=float, default=None,
-                     help="Simulated seconds per wall second (0 = as fast as possible; default from config)")
+                     help="Simulated seconds per wall second (0 = as fast as possible). Default: as fast as possible "
+                          "with the dashboard (its day viewer sets the pace), replay.speed from config without")
     run.add_argument("--no-dashboard", action="store_true", help="Run headless and print a summary")
     run.set_defaults(func=_run)
 

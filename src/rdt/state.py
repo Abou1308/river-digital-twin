@@ -28,6 +28,12 @@ class Alert:
     message: str
     metal: str | None = None
     severity: str = "info"  # info | warning | critical
+    known_utc: datetime | None = None   # when the twin could raise it (lab-based alerts: when the result
+                                        # arrived); None = at time_utc
+
+    @property
+    def raised_utc(self) -> datetime:
+        return self.known_utc or self.time_utc
 
 
 @dataclass(frozen=True)
@@ -43,6 +49,11 @@ class LabComparison:
     upper: float
     censored: bool
     reference_median: float | None = None   # what the reference model (config softsensor.reference) predicted
+    known_utc: datetime | None = None       # when the lab result arrived (time_utc is the sample time)
+
+    @property
+    def arrival_utc(self) -> datetime:
+        return self.known_utc or self.time_utc
 
 
 class StateStore(Protocol):
