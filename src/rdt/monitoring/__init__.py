@@ -1,5 +1,6 @@
 """Live comparison of predictions with lab results, drift detection and evaluation metrics."""
 
+from rdt.monitoring.cusum import CusumDetector
 from rdt.monitoring.drift import DriftDetector, IntervalExceedanceDetector
 from rdt.monitoring.evaluation import (
     block_bootstrap_median_diff,
@@ -10,6 +11,7 @@ from rdt.monitoring.evaluation import (
 )
 
 __all__ = [
+    "CusumDetector",
     "DriftDetector",
     "IntervalExceedanceDetector",
     "block_bootstrap_median_diff",

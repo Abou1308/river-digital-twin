@@ -58,6 +58,14 @@ reaches:
 
 # Quality classes and dredging use cases from the metal estimates (Rbk 2022 / Bal), see
 # docs/DREDGING_THRESHOLDS.md. The soil-type correction needs lutum and organic matter of the sediment.
+# Drift detection on incoming lab results (rdt/monitoring):
+#   cusum                small but persistent bias (monitoring/cusum.py); textbook settings, not tuned
+#   interval_exceedance  3 results in a row outside the 90% range (monitoring/drift.py)
+monitoring:
+  drift: cusum
+  cusum_delta: 0.5            # bias ignored per result, in standard deviations
+  cusum_threshold: 5.0        # accumulated bias that raises an alarm, in standard deviations
+
 quality:
   # The lab reports organic carbon; the regulation wants organic matter (loss on ignition, NEN 5754).
   # No official factor: 2.0 (Pribyl 2010) is the default, 1.724 (van Bemmelen) the classic one.

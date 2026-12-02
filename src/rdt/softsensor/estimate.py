@@ -31,6 +31,13 @@ def tail_quantile(p: float, tail_df: float | None) -> float:
     return float(stats.t.ppf(p, tail_df) * _Z90 / stats.t.ppf(0.95, tail_df))
 
 
+def tail_cdf(z: float, tail_df: float | None) -> float:
+    """Probability below the standardised value `z` under the error shape; the inverse of `tail_quantile`."""
+    if tail_df is None:
+        return NormalDist().cdf(z)
+    return float(stats.t.cdf(z * stats.t.ppf(0.95, tail_df) / _Z90, tail_df))
+
+
 def tail_draws(n: int, m: int, tail_df: float | None, rng: np.random.Generator) -> np.ndarray:
     """(n, m) independent standardised draws; multiply by a Cholesky factor of `cov_log` for joint draws.
     For a Student-t, all metals of one draw share one chi-square factor, so the result is a multivariate t

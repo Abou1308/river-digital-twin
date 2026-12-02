@@ -8,12 +8,12 @@ from datetime import timedelta
 
 import pandas as pd
 
-from rdt.config import Config
+from rdt.config import Config, MonitoringConfig
 from rdt.data import load_model_table, load_readings, load_sensors, sensor_catalog
 from rdt.data.schema import SEDIMENT_PROPERTIES, SensorInfo, SensorKind
 from rdt.features import LiveFeatureBuilder, max_window
 from rdt.messaging import Broker, make_broker
-from rdt.monitoring import IntervalExceedanceDetector
+from rdt.monitoring import CusumDetector, DriftDetector, IntervalExceedanceDetector
 from rdt.quality import QualityAssessor
 from rdt.replay import Replayer, SimClock
 from rdt.softsensor import SoftSensor, build_table, make_soft_sensor
@@ -34,6 +34,12 @@ class System:
     soft_sensor: SoftSensor
     twin: DigitalTwin
     replayer: Replayer
+
+
+def make_drift_detector(cfg: MonitoringConfig) -> DriftDetector:
+    if cfg.drift == "cusum":
+        return CusumDetector(cfg.cusum_delta, cfg.cusum_threshold)
+    return IntervalExceedanceDetector()
 
 
 def build_system(cfg: Config, speed: float | None | str = "config") -> System:
@@ -90,7 +96,7 @@ def build_system(cfg: Config, speed: float | None | str = "config") -> System:
         soft_sensor=soft_sensor,
         store=store,
         feature_builder=features,
-        drift_detector=IntervalExceedanceDetector(),
+        drift_detector=make_drift_detector(cfg.monitoring),
         estimate_interval=timedelta(hours=cfg.twin.estimate_interval_h),
         reference=reference,
         quality=quality,

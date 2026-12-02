@@ -65,6 +65,18 @@ class QualityConfig:
 
 
 @dataclass(frozen=True)
+class MonitoringConfig:
+    """Drift detection on incoming lab results (rdt/monitoring)."""
+    drift: str = "cusum"                # cusum (small persistent bias) | interval_exceedance (3 large misses)
+    cusum_delta: float = 0.5            # bias ignored per result, in standard deviations
+    cusum_threshold: float = 5.0        # accumulated bias that raises an alarm, in standard deviations
+
+    def __post_init__(self) -> None:
+        if self.drift not in ("cusum", "interval_exceedance"):
+            raise ValueError(f"Unknown monitoring.drift '{self.drift}'. Options: cusum, interval_exceedance")
+
+
+@dataclass(frozen=True)
 class SamplingConfig:
     """Lab-sampling advice (rdt/sampling, analysis/07_sampling_policy.py; values chosen on 2018-2020)."""
     confidence: float = 0.7             # advise a sample when the most likely water-bed class is below this
@@ -91,6 +103,7 @@ class Config:
     dashboard: DashboardConfig
     quality: QualityConfig = QualityConfig()
     sampling: SamplingConfig = SamplingConfig()
+    monitoring: MonitoringConfig = MonitoringConfig()
 
 
 def _ts(value: str) -> pd.Timestamp:
@@ -127,4 +140,5 @@ def load_config(path: str | Path | None = None) -> Config:
         dashboard=DashboardConfig(**raw["dashboard"]),
         quality=QualityConfig(**(raw.get("quality") or {})),
         sampling=SamplingConfig(**(raw.get("sampling") or {})),
+        monitoring=MonitoringConfig(**(raw.get("monitoring") or {})),
     )
