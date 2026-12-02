@@ -68,9 +68,10 @@ monitoring:
 
 quality:
   # The lab reports organic carbon; the regulation wants organic matter (loss on ignition, NEN 5754).
-  # No official factor: 2.0 (Pribyl 2010) is the default, 1.724 (van Bemmelen) the classic one.
+  # No official factor: 1.97 was measured for Dutch freshwater sediments (Van den Berg, H2O 1998, for
+  # STOWA); 2.0 (Pribyl 2010) is a review average for soils, 1.724 (van Bemmelen) the classic one.
   # A higher factor -> more organic matter -> lower standard-soil values -> better class.
-  corg_to_om: 2.0
+  corg_to_om: 1.97
   property_window: 5          # median of the last 5 lab lutum / organic-carbon results per station
   n_draws: 4000               # Monte Carlo draws per assessment
   class_alerts: true          # alert when the most likely water-bed class changes ...

@@ -130,7 +130,7 @@ class QualityAssessment:
 
 class QualityAssessor:
     def __init__(self, thresholds: pd.DataFrame | None = None, n_draws: int = 4000,
-                 corg_to_om: float = 2.0, seed: int | None = 0) -> None:
+                 corg_to_om: float = 1.97, seed: int | None = 0) -> None:
         self.table = thresholds if thresholds is not None else load_thresholds()
         self.n_draws = n_draws
         self.corg_to_om = corg_to_om

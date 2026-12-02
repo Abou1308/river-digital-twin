@@ -57,7 +57,7 @@ class SoftSensorConfig:
 @dataclass(frozen=True)
 class QualityConfig:
     """Quality classes and dredging use cases (rdt/quality, docs/DREDGING_THRESHOLDS.md)."""
-    corg_to_om: float = 2.0             # organic matter = factor x organic carbon (assumption, see docs)
+    corg_to_om: float = 1.97            # organic matter = factor x organic carbon (assumption, see docs)
     property_window: int = 5            # lutum / OM used = median of the last N lab results per station
     n_draws: int = 4000                 # Monte Carlo draws per assessment
     class_alerts: bool = True           # alert when the most likely water-bed class changes

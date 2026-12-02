@@ -105,8 +105,8 @@ def test_probability_from_estimate(qa):
     assert q.water_class["moderately contaminated"] == pytest.approx(0.5, abs=0.02)
     assert sum(q.water_class.values()) == pytest.approx(1) and sum(q.land_class.values()) == pytest.approx(1)
     assert set(q.allowed) == {u.id for u in USE_CASES}
-    q2 = qa.assess(est, lutum_pct=35, corg_pct=8)             # clay-rich, OM 16%: lower standard-soil values
-    assert q2.properties_from_lab and q2.om_pct == pytest.approx(16)
+    q2 = qa.assess(est, lutum_pct=35, corg_pct=8)             # clay-rich, OM ~16%: lower standard-soil values
+    assert q2.properties_from_lab and q2.om_pct == pytest.approx(qa.corg_to_om * 8)
     assert q2.water_class["slightly contaminated"] > 0.6
 
 
@@ -134,7 +134,7 @@ def test_twin_records_quality(cfg, catalog, train_table):
     assert not qs[0].properties_from_lab                 # lutum preloaded, but no organic carbon yet
     assert qs[-1].properties_from_lab
     assert qs[-1].lutum_pct == pytest.approx(33.0)       # median of 30, 32, 34, 40
-    assert qs[-1].om_pct == pytest.approx(12.0)          # 2.0 x 6% organic carbon
+    assert qs[-1].om_pct == pytest.approx(twin.quality.corg_to_om * 6)   # factor x 6% organic carbon
     # the synthetic training data start the twin at 'moderately contaminated' (Cd ~ 4-5); a lab result with Cd 0.5 and Zn 450
     # moves it to 'slightly contaminated': an improvement, reported as an info alert
     assert qs[0].most_likely("water") == "moderately contaminated"

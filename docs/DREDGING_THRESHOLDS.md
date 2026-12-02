@@ -96,10 +96,15 @@ matters near class boundaries.
 (NEN 5754). The Rijkswaterstaat data report organic carbon. There is no official conversion factor:
 
 - the classic van Bemmelen factor of 1.724 assumes 58% carbon in organic matter;
-- reviews find 1.9–2.0 a better average, e.g. Pribyl (2010), *Geoderma* 156, 75–83, and Ranney (1969), *SSSA Proc.* 33, 809–811.
+- reviews find 1.9–2.0 a better average, e.g. Pribyl (2010), *Geoderma* 156, 75–83, and Ranney (1969), *SSSA Proc.* 33, 809–811;
+- for Dutch freshwater sediments specifically, Van den Berg (H2O, 1998, a study for STOWA) measured 1.97
+  (literature range 1.8–2.4).
 
-The config default is `quality.corg_to_om: 2.0`. Using 1.724 gives lower OM, so slightly higher
-standard-soil values and a slightly worse class.
+The config default is `quality.corg_to_om: 1.97`, the only value measured on sediments like ours. Using
+1.724 gives lower OM, so slightly higher standard-soil values and a slightly worse class. Between 1.97 and
+2.0 the difference is small: on 2021–2024 the live water-bed class Brier score is 0.514 vs 0.521 at
+Eijsden and 0.515 for both at Lobith (`rdt run --no-dashboard`). The factor also changes the observed
+classes, so it is chosen on the source, not on the score.
 
 ## 5. How the twin uses this
 
@@ -155,6 +160,8 @@ The twin raises a `class_change` alert when the most likely water-bed class chan
 - Intervention values and soil-type correction (background: Soil Remediation Circular 2009, annex 1):
   https://omgevingsweb.nl/wetgeving/circulaire-bodemsanering-2009/bijlage-1-streefwaarden-grondwater-interventiewaarden-bodemsanering-indicatieve-niveaus-voor-ernstige-verontreiniging-bodemtypecorrectie-en-meetvoorschriften/
 - Organic carbon to organic matter:
+  - Van den Berg (1998), in *H2O*, study for STOWA: organic matter / organic carbon of 1.97 for Dutch
+    freshwater sediments (full reference to be added).
   - Pribyl, D.W. (2010). A critical review of the conventional SOC to SOM conversion factor. *Geoderma* 156, 75–83.
   - Ranney, R.W. (1969). An organic carbon–organic matter conversion equation for Pennsylvania surface soils.
     *Soil Sci. Soc. Am. Proc.* 33, 809–811: https://www.nue.okstate.edu/Index_Publications/OC-OM%20for%20pennsylvania%20surface%20soils.pdf
