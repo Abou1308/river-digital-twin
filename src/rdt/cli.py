@@ -39,7 +39,7 @@ def _run(args: argparse.Namespace) -> None:
         for station in (s.id for s in system.network.modelled_stations()):
             print(f"{station}: {len(system.store.estimates(station))} estimates, "
                   f"{len(system.store.comparisons(station))} lab comparisons")
-            from rdt.dashboard.views import reference_name, scoreboard_rows
+            from rdt.dashboard.text import reference_name, scoreboard_rows
             for row in scoreboard_rows(system.store.comparisons(station), cfg.softsensor.metals,
                                        reference_name(cfg.softsensor.reference)):
                 print("   " + " | ".join(f"{k}: {v}" for k, v in row.items()))

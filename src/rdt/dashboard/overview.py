@@ -1,27 +1,23 @@
 """Overview card at the top of the dashboard: a map of the stations, headline tiles and a per-metal
 "how close to the limit" meter. Everything is for the viewed day (the caller passes data cut at the end
-of that day). Figures are plain dicts, like the big charts in views.py."""
+of that day). Figures are plain dicts, like those in charts.py."""
 
 from __future__ import annotations
 
 import math
 from dataclasses import dataclass
 
-from rdt.dashboard.views import (AXIS, CLASS_COLOURS, FONT, LAND_CLASS_COLOURS, QUALITY_VIEWS, THEME,
-                                 VERDICT_COLOURS, VERDICT_TEXT, WATER_CLASS_COLOURS, fmt, verdict)
+from rdt.dashboard.text import USE_CASE_LABELS, VERDICT_TEXT, format_concentration, plural, probability_verdict
+from rdt.dashboard.theme import (AXIS, FONT, GREY, INK, LAND_CLASS_COLOURS, MUTED, THEME, VERDICT_COLOURS,
+                                 WATER_CLASS_COLOURS, ZONE_TINTS)
 from rdt.quality import LAND_CLASSES, WATER_CLASSES
 from rdt.quality.classify import QualityAssessment
 from rdt.twin.network import Station
 
-INK = "#14273a"
-MUTED = "#4a6178"
-GREY = CLASS_COLOURS[None]
-# Pale versions of the class colours: background zones of the limit meter.
-ZONE_TINTS = dict(zip(WATER_CLASSES, ("#dcefdd", "#fcefc2", "#fbdcc2", "#e3d3c6")))
 SHORT_CLASS = dict(zip(WATER_CLASSES, ("clean", "slightly", "moderately", "heavily")))
 
 
-def nice(cls: str) -> str:
+def display_class_name(cls: str) -> str:
     """Class name as shown in tiles and on the map: 'slightly contaminated' -> 'Slightly Contaminated'."""
     return cls.replace("/", " / ").title()
 
@@ -49,7 +45,7 @@ RIVER_LABELS = {"Maas": (51.45, 6.20), "Rijn": (51.55, 6.80), "Waal": (51.92, 5.
 STRETCH_KM = 22             # river coloured this far up- and downstream of a modelled station
 
 
-def _km(a: tuple[float, float], b: tuple[float, float]) -> float:
+def distance_km(a: tuple[float, float], b: tuple[float, float]) -> float:
     """Approximate distance in km between two (lat, lon) points (fine at this scale)."""
     dy = (a[0] - b[0]) * 111.2
     dx = (a[1] - b[1]) * 111.2 * math.cos(math.radians((a[0] + b[0]) / 2))
@@ -60,21 +56,26 @@ def river_stretch(river: str, lat: float, lon: float, km: float = STRETCH_KM) ->
     """The part of a river's course within `km` of a point, as a dense list of (lat, lon) (about 1 km
     apart); empty if the river is not drawn or does not pass near the point."""
     course = RIVERS.get(river, [])
+    station = (lat, lon)
     dense: list[tuple[float, float]] = []
-    for a, b in zip(course, course[1:]):
-        n = max(1, int(_km(a, b)))
-        dense += [(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n) for i in range(n)]
-    dense += course[-1:]
-    near = [_km(p, (lat, lon)) <= km for p in dense]
+    for start, end in zip(course, course[1:]):            # fill in points about 1 km apart
+        steps = max(1, int(distance_km(start, end)))
+        for i in range(steps):
+            fraction = i / steps
+            dense.append((start[0] + (end[0] - start[0]) * fraction, start[1] + (end[1] - start[1]) * fraction))
+    if course:
+        dense.append(course[-1])
+    near = [distance_km(point, station) <= km for point in dense]
     if not any(near):
         return []
-    centre = min(range(len(dense)), key=lambda i: _km(dense[i], (lat, lon)))
-    lo = hi = centre                                     # grow one connected piece around the station
-    while lo > 0 and near[lo - 1]:
-        lo -= 1
-    while hi < len(dense) - 1 and near[hi + 1]:
-        hi += 1
-    return dense[lo:hi + 1]
+    distances = [distance_km(point, station) for point in dense]
+    centre = distances.index(min(distances))
+    first = last = centre                                 # grow one connected piece around the station
+    while first > 0 and near[first - 1]:
+        first -= 1
+    while last < len(dense) - 1 and near[last + 1]:
+        last += 1
+    return dense[first:last + 1]
 
 
 def map_colour(q: QualityAssessment | None, view: str) -> tuple[str, str]:
@@ -83,25 +84,25 @@ def map_colour(q: QualityAssessment | None, view: str) -> tuple[str, str]:
     if q is None:
         return GREY, "no estimate yet"
     if view in ("water", "land"):
-        probs = q.water_class if view == "water" else q.land_class
+        probabilities = q.water_class if view == "water" else q.land_class
         colours = WATER_CLASS_COLOURS if view == "water" else LAND_CLASS_COLOURS
-        cls = max(probs, key=probs.get)
         where = "water bed" if view == "water" else "land"
-        return colours[cls], f"{where}: most likely {nice(cls)} ({probs[cls]:.0%} chance)"
+        cls = q.most_likely(view)
+        return colours[cls], f"{where}: most likely {display_class_name(cls)} ({probabilities[cls]:.0%} chance)"
     p = q.allowed.get(view)
     if p is None:
         return GREY, "no estimate yet"
-    v = verdict(p)
-    return VERDICT_COLOURS[v], f"{QUALITY_VIEWS[view].removeprefix('Allowed: ')}: {p:.0%} chance · {VERDICT_TEXT[v]}"
+    verdict = probability_verdict(p)
+    return VERDICT_COLOURS[verdict], f"{USE_CASE_LABELS[view]}: {p:.0%} chance · {VERDICT_TEXT[verdict]}"
 
 
 def map_legend(view: str) -> tuple[str, list[tuple[str, str]]]:
     """(what the colour means, [(label, colour)]) for the note on the map."""
     if view == "water":
-        return "most likely water-bed class", [(nice(c), WATER_CLASS_COLOURS[c]) for c in WATER_CLASSES]
+        return "most likely water-bed class", [(display_class_name(c), WATER_CLASS_COLOURS[c]) for c in WATER_CLASSES]
     if view == "land":
-        return "most likely land class", [(nice(c), LAND_CLASS_COLOURS[c]) for c in LAND_CLASSES]
-    label = QUALITY_VIEWS.get(view, view).removeprefix("Allowed: ")
+        return "most likely land class", [(display_class_name(c), LAND_CLASS_COLOURS[c]) for c in LAND_CLASSES]
+    label = USE_CASE_LABELS.get(view, view)
     return (f"can it be used for '{label}'?",
             [("yes (90% chance or more)", VERDICT_COLOURS["likely"]), ("not sure", VERDICT_COLOURS["uncertain"]),
              ("no (10% or less)", VERDICT_COLOURS["unlikely"])])
@@ -138,19 +139,19 @@ def station_map(stations: list[Station], latest: dict[str, QualityAssessment | N
     for s in modelled:
         colour, text = map_colour(latest[s.id], view)
         hovers[s.id] = f"<b>{s.id.capitalize()}</b> ({s.river})<br>{text}<br><i>click to show this station</i>"
-        pts = river_stretch(s.river, s.lat, s.lon)
-        if pts:
+        points = river_stretch(s.river, s.lat, s.lon)
+        if points:
             # the river itself changes colour here: drawn over the blue course, only a little wider
-            data.append({"type": "scattergeo", "lat": [p[0] for p in pts], "lon": [p[1] for p in pts],
+            data.append({"type": "scattergeo", "lat": [p[0] for p in points], "lon": [p[1] for p in points],
                          "mode": "lines", "line": {"color": colour, "width": 6}, "showlegend": False,
-                         "customdata": [s.id] * len(pts), "hovertext": [hovers[s.id]] * len(pts),
+                         "customdata": [s.id] * len(points), "hovertext": [hovers[s.id]] * len(points),
                          "hovertemplate": "%{hovertext}<extra></extra>"})
     if modelled:
-        sel = [s.id == selected for s in modelled]
+        is_selected = [s.id == selected for s in modelled]
         data.append({"type": "scattergeo", "lat": [s.lat for s in modelled], "lon": [s.lon for s in modelled],
                      "mode": "markers+text",
-                     "marker": {"size": [20 if x else 14 for x in sel], "color": "#ffffff",
-                                "line": {"color": INK, "width": [5 if x else 2 for x in sel]}},
+                     "marker": {"size": [20 if chosen else 14 for chosen in is_selected], "color": "#ffffff",
+                                "line": {"color": INK, "width": [5 if chosen else 2 for chosen in is_selected]}},
                      "text": [f"<b>{s.id.capitalize()}</b>" for s in modelled], "textposition": "middle right",
                      "textfont": {"size": 14, "color": INK}, "customdata": [s.id for s in modelled],
                      "hovertext": [hovers[s.id] for s in modelled], "hovertemplate": "%{hovertext}<extra></extra>",
@@ -197,30 +198,43 @@ WATER_USE_TEXT = {
 }
 
 
-def class_tile(q: QualityAssessment | None) -> Tile:
-    if q is None or not q.water_class:
-        return Tile("Water-bed class", "–", "No estimate yet")
-    cls = q.most_likely("water")
-    tone = {0: "good", 1: "warn", 2: "warn"}.get(WATER_CLASSES.index(cls), "bad")
-    return Tile("Water-bed class", nice(cls), f"{WATER_USE_TEXT[cls]}, with a {q.water_class[cls]:.0%} chance.",
-                tone)
+def class_tone(class_index: int) -> str:
+    """Tile colour for a class, by its place in the class list (best first): the best class is good, the
+    next two are a warning, anything worse is bad."""
+    if class_index == 0:
+        return "good"
+    if class_index <= 2:
+        return "warn"
+    return "bad"
 
 
-def land_tile(q: QualityAssessment | None) -> Tile:
-    if q is None or not q.land_class:
-        return Tile("Land class", "–", "No estimate yet")
-    cls = q.most_likely("land")
-    tone = {0: "good", 1: "warn", 2: "warn"}.get(LAND_CLASSES.index(cls), "bad")
-    return Tile("Land class", nice(cls), f"{LAND_USE_TEXT[cls]}, with a {q.land_class[cls]:.0%} chance.", tone)
+def class_tile(q: QualityAssessment | None, kind: str = "water") -> Tile:
+    """Headline tile with the most likely class. `kind`: "water" (water-bed class) or "land"."""
+    if kind == "water":
+        label, classes, use_text = "Water-bed class", WATER_CLASSES, WATER_USE_TEXT
+        probabilities = q.water_class if q is not None else {}
+    else:
+        label, classes, use_text = "Land class", LAND_CLASSES, LAND_USE_TEXT
+        probabilities = q.land_class if q is not None else {}
+    if not probabilities:
+        return Tile(label, "–", "No estimate yet")
+    cls = q.most_likely(kind)
+    sentence = f"{use_text[cls]}, with a {probabilities[cls]:.0%} chance."
+    return Tile(label, display_class_name(cls), sentence, class_tone(classes.index(cls)))
 
 
 def lab_tile(days_since: int | None, advised: bool | None) -> Tile:
-    value = "None yet" if days_since is None else ("Today" if days_since == 0 else
-                                                   f"{days_since} day{'s' if days_since != 1 else ''} ago")
+    if days_since is None:
+        value = "None yet"
+    elif days_since == 0:
+        value = "Today"
+    else:
+        value = f"{plural(days_since, 'day')} ago"
     if advised is None:
         return Tile("Last lab sample", value)
-    return Tile("Last lab sample", value, "New sample advised" if advised else "No new sample needed",
-                "warn" if advised else "good")
+    if advised:
+        return Tile("Last lab sample", value, "New sample advised", "warn")
+    return Tile("Last lab sample", value, "No new sample needed", "good")
 
 
 # --- limit meter ----------------------------------------------------------------------------------
@@ -258,31 +272,38 @@ def limit_meter(estimates: dict[str, tuple[float, float, float]], limits: dict[s
     for x in (1, 2, 3):                                   # zone borders
         shapes.append({"type": "line", "xref": "x", "yref": "paper", "x0": x, "x1": x, "y0": 0, "y1": 1,
                        "line": {"color": "#ffffff", "width": 2}, "layer": "below"})
-    pos = {m: meter_position(estimates[m][0], limits[m]) for m in rows}
-    worst = max(rows, key=pos.get) if rows else None
+    positions = {m: meter_position(estimates[m][0], limits[m]) for m in rows}
+    worst = max(rows, key=lambda m: positions[m]) if rows else None
     data = []
     for m in rows:
-        med, lo, hi = estimates[m]
-        x0, x1, xm = meter_position(lo, limits[m]), meter_position(hi, limits[m]), pos[m]
-        zone = WATER_CLASSES[min(int(xm), 3)]
-        for x, lim in zip((1, 2, 3), limits[m]):          # this metal's own limits, under its row
-            notes.append({"text": fmt(lim), "x": x, "y": m.upper(), "xref": "x", "yref": "y", "yshift": -13,
-                          "showarrow": False, "font": {"size": 10, "color": MUTED}})
-        hover = (f"<b>{m.capitalize()}</b>: {med:,.1f} {unit} (90% range {lo:,.1f}–{hi:,.1f})<br>"
+        median, lower, upper = estimates[m]
+        x_median = positions[m]
+        zone = WATER_CLASSES[min(int(x_median), 3)]
+        for x, limit in zip((1, 2, 3), limits[m]):        # this metal's own limits, under its row
+            notes.append({"text": format_concentration(limit), "x": x, "y": m.upper(), "xref": "x", "yref": "y",
+                          "yshift": -13, "showarrow": False, "font": {"size": 10, "color": MUTED}})
+        hover = (f"<b>{m.capitalize()}</b>: {median:,.1f} {unit} (90% range {lower:,.1f}–{upper:,.1f})<br>"
                  f"in the '{zone}' zone")
-        data.append({"type": "scatter", "x": [x0, x1], "y": [m.upper()] * 2, "mode": "lines",
-                     "line": {"color": INK, "width": 3}, "hoverinfo": "skip", "showlegend": False})
-        data.append({"type": "scatter", "x": [xm], "y": [m.upper()], "mode": "markers+text",
+        data.append({"type": "scatter", "x": [meter_position(lower, limits[m]), meter_position(upper, limits[m])],
+                     "y": [m.upper()] * 2, "mode": "lines", "line": {"color": INK, "width": 3}, "hoverinfo": "skip",
+                     "showlegend": False})
+        data.append({"type": "scatter", "x": [x_median], "y": [m.upper()], "mode": "markers+text",
                      "marker": {"size": 16, "color": WATER_CLASS_COLOURS[zone], "line": {"color": INK, "width": 2}},
-                     "text": [fmt(med)], "textposition": "top center", "textfont": {"size": 11, "color": INK},
+                     "text": [format_concentration(median)], "textposition": "top center",
+                     "textfont": {"size": 11, "color": INK},
                      "hovertext": [hover], "hovertemplate": "%{hovertext}<extra></extra>", "showlegend": False})
-    ticktext = [f"<b>{m.capitalize()} ★</b>" if m == worst else m.capitalize() for m in rows]
+    tick_labels = []
+    for m in rows:
+        if m == worst:
+            tick_labels.append(f"<b>{m.capitalize()} ★</b>")
+        else:
+            tick_labels.append(m.capitalize())
     layout = {**THEME, "plot_bgcolor": "#ffffff", "shapes": shapes, "annotations": notes,
               "margin": {"l": 56, "r": 12, "t": 26, "b": 8},
               "xaxis": {**AXIS, "range": [0, 4], "showgrid": False, "fixedrange": True, "mirror": False,
                         "showticklabels": False, "ticks": "", "zeroline": False},
               "yaxis": {**AXIS, "showgrid": False, "fixedrange": True, "ticks": "", "mirror": False,
                         "range": [-0.6, len(rows) - 0.4], "tickvals": [m.upper() for m in rows],
-                        "ticktext": ticktext, "tickfont": {"family": FONT, "size": 13}},
+                        "ticktext": tick_labels, "tickfont": {"family": FONT, "size": 13}},
               "uirevision": "meter"}
     return {"data": data, "layout": layout}

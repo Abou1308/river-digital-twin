@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from rdt.dashboard import views
+from rdt.dashboard import caches, text
 from rdt.quality.classify import QualityAssessment
 from rdt.sampling import FixedIntervalPolicy, UncertaintyPolicy
 
@@ -69,12 +69,12 @@ def test_fixed_interval_policy_unchanged():
 
 def test_dashboard_advice_text():
     pol = UncertaintyPolicy(confidence=0.7)
-    head, body, css, rule = views.sampling_advice(pol, UNSURE, T0 + timedelta(days=10), T0)
+    head, body, css, rule = text.sampling_advice(pol, UNSURE, T0 + timedelta(days=10), T0)
     assert head == "Lab sample recommended" and css == "advice go"
     assert "10 days ago" in body and "70%" in rule
-    head, _, css, _ = views.sampling_advice(pol, SURE, T0 + timedelta(days=10), T0)
+    head, _, css, _ = text.sampling_advice(pol, SURE, T0 + timedelta(days=10), T0)
     assert head == "No lab sample needed now" and css == "advice ok"
-    assert views.sampling_advice(None, SURE, T0, T0)[2] == "advice hidden"
+    assert text.sampling_advice(None, SURE, T0, T0)[2] == "advice hidden"
 
 
 def test_dashboard_series_cache_has_no_duplicates_under_parallel_redraws():
@@ -87,7 +87,7 @@ def test_dashboard_series_cache_has_no_duplicates_under_parallel_redraws():
 
     ests = [MetalEstimate(station="eijsden", time_utc=T0 + timedelta(hours=6 * i), metals=("cd",),
                           mean_log=np.array([1.0]), cov_log=np.array([[0.1]])) for i in range(3000)]
-    cache = views.EstimateSeries()
+    cache = caches.EstimateSeries()
     start = threading.Barrier(8)
 
     def redraw():

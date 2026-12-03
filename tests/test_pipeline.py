@@ -83,7 +83,8 @@ def test_lab_turnaround(cfg, catalog, train_table):
 
 def test_reference_scoreboard(cfg, catalog, train_table):
     """The reference model runs alongside; the dashboard scoreboard and running-error chart build."""
-    from rdt.dashboard.views import running_error, scoreboard_rows
+    from rdt.dashboard.charts import running_error
+    from rdt.dashboard.text import scoreboard_rows
 
     twin_sensor, ref = PersistenceSoftSensor(METALS), PersistenceSoftSensor(METALS)
     twin_sensor.fit(train_table, START)
@@ -97,4 +98,4 @@ def test_reference_scoreboard(cfg, catalog, train_table):
     assert len(store.reference_estimates("lobith")) == len(store.estimates("lobith"))
     rows = scoreboard_rows(cmp, METALS)
     assert [r["verdict"] for r in rows] == ["about equal"] * len(METALS)
-    assert len(running_error(cmp, "cd").data) == 2
+    assert len(running_error(cmp, "cd")["data"]) == 2

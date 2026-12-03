@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from rdt.dashboard import overview
+from rdt.dashboard import overview, theme
 from rdt.quality.classify import QualityAssessment
 from rdt.twin.network import Station
 
@@ -49,7 +49,7 @@ def test_tiles_read_plainly():
     assert t.sub == "Can be used in water: on a water bed that is just as contaminated or worse, with a 70% chance."
     heavy = _q({"clean": 0.0, "slightly contaminated": 0.0, "moderately contaminated": 0.1, "heavily contaminated": 0.9})
     assert overview.class_tile(heavy).sub.startswith("Cannot be used in water") and overview.class_tile(heavy).tone == "bad"
-    land = overview.land_tile(q)
+    land = overview.class_tile(q, "land")
     assert (land.label, land.value) == ("Land class", "Industrial")
     assert land.sub == "Can be used on land: for industrial use, with a 90% chance."
     assert overview.class_tile(None).value == "–"
@@ -63,24 +63,24 @@ def test_river_near_the_station_is_coloured_and_clickable():
     q = _q({"clean": 0.0, "slightly contaminated": 0.1, "moderately contaminated": 0.9, "heavily contaminated": 0.0})
     fig = overview.station_map(stations, {"eijsden": q}, "eijsden")
     stretch = [tr for tr in fig["data"] if tr["mode"] == "lines" and "customdata" in tr]
-    assert stretch and stretch[-1]["line"]["color"] == overview.WATER_CLASS_COLOURS["moderately contaminated"]
+    assert stretch and stretch[-1]["line"]["color"] == theme.WATER_CLASS_COLOURS["moderately contaminated"]
     assert set(stretch[-1]["customdata"]) == {"eijsden"}
     grey = overview.station_map(stations, {"eijsden": None}, "eijsden")
     assert [tr for tr in grey["data"] if tr["mode"] == "lines" and "customdata" in tr][-1]["line"]["color"] \
-        == overview.GREY                                                           # no estimate yet
+        == theme.GREY                                                           # no estimate yet
 
 
 def test_map_follows_the_section_4_choice():
     q = _q({"clean": 0.1, "slightly contaminated": 0.7, "moderately contaminated": 0.2, "heavily contaminated": 0.0})
     q = QualityAssessment(**{**q.__dict__, "allowed": {"water_bed": 0.95}})
-    assert overview.map_colour(q, "water_bed")[0] == overview.VERDICT_COLOURS["likely"]
-    assert overview.map_colour(q, "land")[0] == overview.LAND_CLASS_COLOURS["industrial"]
-    assert overview.map_legend("water")[1][0] == ("Clean", overview.WATER_CLASS_COLOURS["clean"])
+    assert overview.map_colour(q, "water_bed")[0] == theme.VERDICT_COLOURS["likely"]
+    assert overview.map_colour(q, "land")[0] == theme.LAND_CLASS_COLOURS["industrial"]
+    assert overview.map_legend("water")[1][0] == ("Clean", theme.WATER_CLASS_COLOURS["clean"])
 
 
 def test_river_stretch_stays_near_the_station():
     pts = overview.river_stretch("Maas", 50.777, 5.702, km=10)
-    assert pts and all(overview._km(p, (50.777, 5.702)) <= 10 for p in pts)
+    assert pts and all(overview.distance_km(p, (50.777, 5.702)) <= 10 for p in pts)
     assert overview.river_stretch("Seine", 50.777, 5.702) == []
 
 
@@ -93,12 +93,12 @@ def test_selected_station_gets_the_thick_outline():
 
 
 def test_limit_table_lists_every_use_with_ticks():
-    from rdt.dashboard import views
+    from rdt.dashboard import text
     from rdt.quality import QualityAssessor
     a = QualityAssessor()
     q = _q({"clean": 1.0, "slightly contaminated": 0.0, "moderately contaminated": 0.0, "heavily contaminated": 0.0})
-    rows, cols, note = views.limit_table(a, q, {"zn": (500.0, 400.0, 600.0)}, ("zn",))
-    assert len(rows) == 1 + len(views.WATER_USES) + len(views.LAND_USES)
+    rows, cols, note = text.limit_table(a, q, {"zn": (500.0, 400.0, 600.0)}, ("zn",))
+    assert len(rows) == 1 + len(text.WATER_USES) + len(text.LAND_USES)
     by_use = {r["use"]: r for r in rows}
     water_bed = a.measured_limit("zn", "water_matig", 20, 10)
     assert by_use["On the water bed"]["zn"] == f"{water_bed:,.0f} ✓"              # 500 is below it
