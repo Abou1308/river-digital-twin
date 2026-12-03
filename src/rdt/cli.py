@@ -1,4 +1,5 @@
-"""Command-line entry point: ``rdt info`` and ``rdt run``."""
+"""Command-line entry point: ``rdt info``, ``rdt run`` (one process) and ``rdt twin`` / ``rdt replay``
+(separate processes over MQTT)."""
 
 from __future__ import annotations
 
@@ -41,6 +42,33 @@ def _run(args: argparse.Namespace) -> None:
 
     system.replayer.start()
     _serve_dashboard(system, system.replayer.finished.is_set, cfg.dashboard.host)
+
+
+def _twin(args: argparse.Namespace) -> None:
+    from rdt.processes import connect, start_twin
+
+    cfg = load_config(args.config)
+    broker = connect(cfg, args.mqtt_host, owns_status="twin")
+    system, progress = start_twin(cfg, broker)
+    if args.no_dashboard:
+        progress.wait()
+        print(f"Received {broker.received} messages")
+        _print_summary(system)
+        broker.close()
+        return
+    _serve_dashboard(system, progress.finished, args.dashboard_host or cfg.dashboard.host)
+
+
+def _replay(args: argparse.Namespace) -> None:
+    from rdt.processes import connect, run_replay
+
+    cfg = load_config(args.config)
+    speed = "config" if args.speed is None else (None if args.speed <= 0 else args.speed)
+    broker = connect(cfg, args.mqtt_host)
+    t0 = time.monotonic()
+    n = run_replay(cfg, broker, speed, args.ready_timeout)
+    broker.close()
+    print(f"Published {n} messages in {time.monotonic() - t0:.1f}s (including waiting for the twin)")
 
 
 def _print_summary(system) -> None:
@@ -106,6 +134,24 @@ def main(argv: list[str] | None = None) -> None:
                           "with the dashboard (its day viewer sets the pace), replay.speed from config without")
     run.add_argument("--no-dashboard", action="store_true", help="Run headless and print a summary")
     run.set_defaults(func=_run)
+
+    mqtt_host_help = "MQTT broker host (default: broker.mqtt.host in the config)"
+    twin = sub.add_parser("twin", help="Run the twin on an MQTT broker and wait for `rdt replay` "
+                                       "(with dashboard by default)")
+    twin.add_argument("--mqtt-host", default=None, help=mqtt_host_help)
+    twin.add_argument("--no-dashboard", action="store_true",
+                      help="Run headless: wait for the replay to finish and print a summary")
+    twin.add_argument("--dashboard-host", default=None,
+                      help="Address the dashboard listens on (default: dashboard.host in the config)")
+    twin.set_defaults(func=_twin)
+
+    replay = sub.add_parser("replay", help="Publish the replay window to an MQTT broker once `rdt twin` is ready")
+    replay.add_argument("--mqtt-host", default=None, help=mqtt_host_help)
+    replay.add_argument("--speed", type=float, default=None,
+                        help="Simulated seconds per wall second (0 = as fast as possible; default: replay.speed)")
+    replay.add_argument("--ready-timeout", type=float, default=600.0,
+                        help="Seconds to wait for the twin to report ready (default: 600)")
+    replay.set_defaults(func=_replay)
 
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,

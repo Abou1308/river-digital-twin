@@ -19,7 +19,7 @@
 |---|---|---|
 | `config.py` | Typed YAML config (`config/default.yaml`), validates the train/replay split | done |
 | `data/` | CSV loaders; `SensorInfo` catalogue derived from `sensors.csv` | done |
-| `messaging/` | `SensorMessage` (JSON), `Broker` protocol, in-memory broker with MQTT wildcards | in-memory done, MQTT stub |
+| `messaging/` | `SensorMessage` (JSON), `Broker` protocol, in-memory broker with MQTT wildcards, `MqttBroker` (paho; status messages on `rdt/status/<name>`, back-pressure on unacknowledged messages) | done |
 | `replay/` | `SimClock` (speed factor or as-fast-as-possible) and `Replayer` | done |
 | `twin/network.py` | Representation model: stations, reaches | structure done, flux propagation TODO |
 | `twin/twin.py` | Orchestrator: routes messages, compares lab vs prediction, assimilates, estimates | done |
@@ -30,15 +30,16 @@
 | `monitoring/` | Drift detection (CUSUM by default, or 3 misses in a row outside the 90% range; `monitoring.drift`), evaluation metrics, live class evaluation (`classes.py`: each lab sample's water-bed class vs the probabilities shown at its sample time, `StateStore.class_comparisons`) | done; scores printed by `rdt run --no-dashboard`, not yet on the dashboard |
 | `sampling/` | When to take a lab sample: `UncertaintyPolicy` (sample when the twin is < 70% sure of the water-bed class, or after 28 days) shown as dashboard advice; evaluated in analysis/07 (2021-24: half the samples, same class accuracy) | done; learned (RL) policy TODO |
 | `dashboard/` | Dash app + pure plotly figure builders | map, metal series with reference line and class limits, scoreboard, sensors, dredging use-case panel, alerts |
-| `runtime.py` | `build_system(cfg)` wires everything | done |
-| `cli.py` | `rdt info`, `rdt run` | done |
+| `runtime.py` | `build_twin` (fit and subscribe the twin) and `build_replayer`; `build_system(cfg)` combines both in one process | done |
+| `processes.py` | Replay and twin as separate processes over MQTT: "ready" / "finished <n>" handshake | done |
+| `cli.py` | `rdt info`, `rdt run` (one process), `rdt twin` and `rdt replay` (separate processes over MQTT) | done |
 
 ## Design rules
 
-1. **One leakage boundary.** Only `runtime.build_system` decides what is training data (`< periods.train_end`) and what is replayed (`>= periods.replay_start`). `SoftSensor.fit` re-checks with `check_no_leakage`.
+1. **One leakage boundary.** Only `runtime.py` (`build_twin` for training, `build_replayer` for the replay) decides what is training data (`< periods.train_end`) and what is replayed (`>= periods.replay_start`). `SoftSensor.fit` re-checks with `check_no_leakage`.
 2. **Everything in log space, jointly.** Soft sensors return a `MetalEstimate` (mean and covariance of ln concentration for all metals). Intervals, class probabilities and drift scores all derive from it, so any model that fills this contract plugs into the whole twin.
 3. **Predict before assimilate.** When a lab result arrives, the twin first records the prediction made without it (`LabComparison`, drift detector), then updates the model. That's what makes the live evaluation fair.
-4. **Dashboard reads only the `StateStore`.** It never touches the twin, so the twin can later run in a separate process (MQTT + a persistent store) without changing the dashboard.
+4. **Dashboard reads only the `StateStore`.** It never touches the twin. With MQTT the replay runs in its own process; the dashboard stays in the twin's process because the store is in memory (a separate dashboard process would need a persistent store).
 5. **Topics come from `sensors.csv`.** The broker can be swapped for MQTT without changing publishers or subscribers.
 
 ## Where to start building
