@@ -36,35 +36,47 @@ def _run(args: argparse.Namespace) -> None:
         t0 = time.monotonic()
         n = system.replayer.run()
         print(f"Replayed {n} messages in {time.monotonic() - t0:.1f}s")
-        for station in (s.id for s in system.network.modelled_stations()):
-            print(f"{station}: {len(system.store.estimates(station))} estimates, "
-                  f"{len(system.store.comparisons(station))} lab comparisons")
-            from rdt.dashboard.text import reference_name, scoreboard_rows
-            for row in scoreboard_rows(system.store.comparisons(station), cfg.softsensor.metals,
-                                       reference_name(cfg.softsensor.reference)):
-                print("   " + " | ".join(f"{k}: {v}" for k, v in row.items()))
-            q = system.store.quality(station)
-            if q:
-                last = q[-1]
-                print(f"   quality {last.time_utc:%Y-%m-%d}: most likely '{last.most_likely('water')}' "
-                      f"(clay {last.lutum_pct:.0f}%, organic matter {last.om_pct:.0f}%); P(allowed): "
-                      + ", ".join(f"{k} {v:.0%}" for k, v in last.allowed.items()))
-            _print_class_scores(system.store.class_comparisons(station))
-        print(f"Alerts: {len(system.store.alerts(limit=10_000))}")
+        _print_summary(system)
         return
 
+    system.replayer.start()
+    _serve_dashboard(system, system.replayer.finished.is_set, cfg.dashboard.host)
+
+
+def _print_summary(system) -> None:
+    """Per-station accuracy, latest quality assessment and class scores after a headless replay."""
+    cfg = system.cfg
+    for station in (s.id for s in system.network.modelled_stations()):
+        print(f"{station}: {len(system.store.estimates(station))} estimates, "
+              f"{len(system.store.comparisons(station))} lab comparisons")
+        from rdt.dashboard.text import reference_name, scoreboard_rows
+        for row in scoreboard_rows(system.store.comparisons(station), cfg.softsensor.metals,
+                                   reference_name(cfg.softsensor.reference)):
+            print("   " + " | ".join(f"{k}: {v}" for k, v in row.items()))
+        q = system.store.quality(station)
+        if q:
+            last = q[-1]
+            print(f"   quality {last.time_utc:%Y-%m-%d}: most likely '{last.most_likely('water')}' "
+                  f"(clay {last.lutum_pct:.0f}%, organic matter {last.om_pct:.0f}%); P(allowed): "
+                  + ", ".join(f"{k} {v:.0%}" for k, v in last.allowed.items()))
+        _print_class_scores(system.store.class_comparisons(station))
+    print(f"Alerts: {len(system.store.alerts(limit=10_000))}")
+
+
+def _serve_dashboard(system, replay_finished, host: str) -> None:
+    """Run the dashboard on the twin's state store (blocking)."""
     from rdt.dashboard import create_app
     from rdt.sampling import UncertaintyPolicy
 
-    system.replayer.start()
+    cfg = system.cfg
     app = create_app(system.store, system.network, cfg.softsensor.metals, system.quality, cfg.dashboard.refresh_ms,
                      units={sid: info.unit for sid, info in system.catalog.items()},
                      features=tuple(cfg.softsensor.features), reference=cfg.softsensor.reference,
                      property_window=cfg.quality.property_window,
                      sampling=UncertaintyPolicy(cfg.sampling.confidence, timedelta(days=cfg.sampling.max_gap_d)),
                      replay_start=cfg.periods.replay_start.to_pydatetime(),
-                     replay_finished=system.replayer.finished.is_set)
-    app.run(host=cfg.dashboard.host, port=cfg.dashboard.port, debug=False)
+                     replay_finished=replay_finished)
+    app.run(host=host, port=cfg.dashboard.port, debug=False)
 
 
 def _print_class_scores(comparisons) -> None:
