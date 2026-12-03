@@ -34,7 +34,7 @@ class System:
     broker: Broker
     soft_sensor: SoftSensor
     twin: DigitalTwin
-    replayer: Replayer
+    replayer: Replayer | None = None     # None in the twin process of a split (MQTT) run
 
 
 def make_drift_detector(cfg: MonitoringConfig) -> DriftDetector:
@@ -48,8 +48,15 @@ def build_system(cfg: Config, speed: float | None | str = "config") -> System:
 
     `speed="config"` uses cfg.replay.speed; pass None to replay as fast as possible.
     """
-    sensors = load_sensors(cfg.data_dir)
-    catalog = sensor_catalog(sensors)
+    broker = make_broker(cfg.broker)
+    system = build_twin(cfg, broker)
+    system.replayer = build_replayer(cfg, system.catalog, broker, speed)
+    return system
+
+
+def build_twin(cfg: Config, broker: Broker) -> System:
+    """Fit the soft sensor on pre-replay data and subscribe the twin to `broker` (no replayer)."""
+    catalog = sensor_catalog(load_sensors(cfg.data_dir))
     network = RiverNetwork.from_config(cfg, catalog)
 
     sc, cut, start = cfg.softsensor, cfg.periods.train_end, cfg.periods.replay_start
@@ -75,22 +82,10 @@ def build_system(cfg: Config, speed: float | None | str = "config") -> System:
     warm = max_window(sc.features) + pd.Timedelta(days=1)
     features.preload(load_readings(cfg.data_dir, start - warm, start, input_ids))
 
-    streamed = [sid for sid, info in catalog.items() if info.tier in cfg.replay.tiers]
-    readings = load_readings(cfg.data_dir, start, cfg.periods.replay_end, streamed)
-    # Lab results are published after the (assumed) lab turnaround; time_utc stays the sample time.
-    # Results whose arrival falls after replay_end are not streamed.
-    is_lab = readings["sensor_id"].map(lambda s: catalog[s].is_lab).astype(bool)
-    readings["available_utc"] = readings["time_utc"] + is_lab.astype(int) * pd.Timedelta(days=sc.lab_delay_d)
-    readings = (readings[readings["available_utc"] < cfg.periods.replay_end]
-                .sort_values("available_utc", kind="stable").reset_index(drop=True))
-    log.info("Loaded %d readings to replay from %d sensors (lab turnaround %.0f d)",
-             len(readings), len(streamed), sc.lab_delay_d)
-
     qc = cfg.quality
     quality = QualityAssessor(n_draws=qc.n_draws, corg_to_om=qc.corg_to_om)
 
     store = InMemoryStateStore(history_maxlen=cfg.twin.history_maxlen)
-    broker = make_broker(cfg.broker)
     twin = DigitalTwin(
         network=network,
         catalog=catalog,
@@ -116,18 +111,23 @@ def build_system(cfg: Config, speed: float | None | str = "config") -> System:
             ok = g[prop].notna() & ~censored
             twin.preload_properties(station, prop, g.loc[ok, prop].tail(qc.property_window).tolist())
     twin.attach(broker)
+    return System(cfg=cfg, catalog=catalog, network=network, quality=quality, store=store, broker=broker,
+                  soft_sensor=soft_sensor, twin=twin)
 
+
+def build_replayer(cfg: Config, catalog: dict[str, SensorInfo], broker: Broker,
+                   speed: float | None | str = "config") -> Replayer:
+    """Load the readings of the replay window and pace them onto `broker`."""
+    streamed = [sid for sid, info in catalog.items() if info.tier in cfg.replay.tiers]
+    readings = load_readings(cfg.data_dir, cfg.periods.replay_start, cfg.periods.replay_end, streamed)
+    # Lab results are published after the (assumed) lab turnaround; time_utc stays the sample time.
+    # Results whose arrival falls after replay_end are not streamed.
+    lab_delay_d = cfg.softsensor.lab_delay_d
+    is_lab = readings["sensor_id"].map(lambda s: catalog[s].is_lab).astype(bool)
+    readings["available_utc"] = readings["time_utc"] + is_lab.astype(int) * pd.Timedelta(days=lab_delay_d)
+    readings = (readings[readings["available_utc"] < cfg.periods.replay_end]
+                .sort_values("available_utc", kind="stable").reset_index(drop=True))
+    log.info("Loaded %d readings to replay from %d sensors (lab turnaround %.0f d)",
+             len(readings), len(streamed), lab_delay_d)
     clock = SimClock(cfg.periods.replay_start, cfg.replay.speed if speed == "config" else speed)
-    replayer = Replayer(readings, catalog, broker, clock)
-
-    return System(
-        cfg=cfg,
-        catalog=catalog,
-        network=network,
-        quality=quality,
-        store=store,
-        broker=broker,
-        soft_sensor=soft_sensor,
-        twin=twin,
-        replayer=replayer,
-    )
+    return Replayer(readings, catalog, broker, clock)
