@@ -1,0 +1,41 @@
+# The MQTT broker, the twin with its dashboard, and the replay: `docker compose up --build`, then open
+# http://localhost:8050. The replay waits until the twin reports ready, then publishes at replay.speed.
+# RDT_DATA_DIR: the dataset folder with sensors.csv, readings.csv and model_table.csv.
+
+x-data: &data
+  - ${RDT_DATA_DIR:-./data/raw/dataset/Full}:/app/data/raw/dataset/Full:ro
+
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2.0.20
+    volumes:
+      - ./docker/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    ports:
+      - "1883:1883"
+    healthcheck:
+      test: ["CMD", "mosquitto_pub", "-t", "healthcheck", "-m", "ok"]
+      interval: 2s
+      timeout: 3s
+      retries: 10
+
+  twin:
+    build: .
+    image: river-digital-twin
+    command: ["rdt", "twin", "--mqtt-host", "mosquitto", "--dashboard-host", "0.0.0.0"]
+    volumes: *data
+    ports:
+      - "8050:8050"
+    depends_on:
+      mosquitto:
+        condition: service_healthy
+
+  replay:
+    build: .
+    image: river-digital-twin
+    command: ["rdt", "replay", "--mqtt-host", "mosquitto"]
+    volumes: *data
+    depends_on:
+      mosquitto:
+        condition: service_healthy
+      twin:
+        condition: service_started

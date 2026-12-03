@@ -43,6 +43,28 @@ pytest                                # tests
 
 Settings (time split, replay speed, soft-sensor type, stations) are in `config/default.yaml`.
 
+### Separate processes over MQTT
+
+`rdt run` keeps the replay and the twin in one process with an in-memory broker. To run them as separate processes connected by an MQTT broker (one topic per sensor, `rws/<station>/<quantity>`), start a Mosquitto with `docker/mosquitto.conf`, then the twin, then the replay:
+
+```bash
+pip install -e ".[mqtt]"
+docker run --rm -p 1883:1883 -v "$PWD/docker/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro" eclipse-mosquitto:2.0.20
+
+rdt twin                              # fits the soft sensor, reports ready, dashboard on http://127.0.0.1:8050
+rdt replay                            # waits for the twin, then publishes at replay.speed (--speed 0: as fast as possible)
+```
+
+`rdt twin --no-dashboard` waits for the replay to finish and prints the same summary as `rdt run --no-dashboard`. The replay waits until the twin reports ready (MQTT does not keep messages for subscribers that are not connected yet) and ends with a "finished" status, so the twin knows when it has received everything. The broker host is `broker.mqtt.host` in the config, or `--mqtt-host`.
+
+### Docker
+
+```bash
+docker compose up --build             # Mosquitto, twin with dashboard (http://localhost:8050) and replay
+```
+
+The dataset is mounted from `data/raw/dataset/Full`; set `RDT_DATA_DIR` to use another folder.
+
 ## Project layout
 
 ```
