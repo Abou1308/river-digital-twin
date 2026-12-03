@@ -74,11 +74,15 @@ class MqttBroker:
     `owns_status`: a retained status this client sets; it is cleared on `close` and, through the MQTT last
     will, also when the process dies, so a stale "ready" never outlives its twin.
 
+    `publish` blocks while `max_pending` messages are unacknowledged: MQTT message ids are 16 bit, so paho
+    refuses new messages once about 65,000 are outstanding, which a replay at full speed reaches.
+
     `client` replaces the paho client (tests).
     """
 
     def __init__(self, host: str = "localhost", port: int = 1883, client_id: str = "",
-                 owns_status: str | None = None, connect_timeout_s: float = 10.0, client=None) -> None:
+                 owns_status: str | None = None, connect_timeout_s: float = 10.0, max_pending: int = 10_000,
+                 ack_timeout_s: float = 60.0, client=None) -> None:
         if client is None:
             import paho.mqtt.client as mqtt
 
@@ -94,6 +98,7 @@ class MqttBroker:
         self._lock = threading.Lock()
         self._acked = threading.Condition(self._lock)
         self._pending = 0
+        self._max_pending, self._ack_timeout_s = max_pending, ack_timeout_s
         self._connected = threading.Event()
         self._connect_failure: str | None = None
 
@@ -145,7 +150,10 @@ class MqttBroker:
         self.client.loop_stop()
 
     def _publish(self, topic: str, payload: str, retain: bool = False) -> None:
-        with self._lock:
+        with self._acked:
+            if not self._acked.wait_for(lambda: self._pending < self._max_pending, self._ack_timeout_s):
+                raise TimeoutError(f"The MQTT broker acknowledged none of {self._pending} pending messages "
+                                   f"within {self._ack_timeout_s:g} s")
             self._pending += 1
         info = self.client.publish(topic, payload, qos=1, retain=retain)
         if info.rc != 0:
