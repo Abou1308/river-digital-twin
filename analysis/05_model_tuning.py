@@ -1,26 +1,6 @@
-"""Can extra sensor inputs improve the Kalman soft sensor? Tested on a validation split *inside* the
-training period, so the 2021-2024 test is not used for model choices.
+"""Tests extra sensor inputs for the Kalman soft sensor on a validation split.
 
-    fit on        training lab samples before 2018-01-01 (inputs from cleaned readings)
-    validate on   training lab samples 2018-2020 (inputs from readings as delivered + arrival rules,
-                  lab results available after `lab_delay_d` days, as in the live twin)
-
-Input sets for the Kalman model (see rdt/features/windows.py):
-    base     current config features
-    +long    30-day means of discharge and SPM (antecedent conditions, slow wash-out)
-    +peaks   30-day max discharge, 7-day max turbidity (recent flood / resuspension)
-    +3d      3-day means of discharge and turbidity (shorter event memory)
-    +all     all of the above
-Reference: ridge_log and persistence on the same split.
-
-Note: with ln-transformed inputs, ratios such as SPM/turbidity (grain-size proxy) or 24h/7d discharge
-(rising vs falling limb) are already linear combinations of the base inputs, so they add nothing new.
-
-Outcome (analysis/results/05_model_tuning.txt): differences are within noise, so the model keeps the
-base inputs. During development, estimating Q and R by maximum likelihood and estimating B jointly
-with the level were also tried on this split; both scored worse and their code was removed.
-
-Usage: python analysis/05_model_tuning.py [config.yaml]
+Fit before 2018, validate on 2018-2020; the test period is not used.
 """
 import sys
 import time

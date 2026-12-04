@@ -31,9 +31,7 @@ class FakeNetwork:
 
 
 class FakeClient:
-    """Like a client of a single broker: publishes go to every matching subscription on the network, retained
-    messages are replayed on subscribe (an empty retained payload clears it), and publishes are acknowledged
-    at once unless `ack` is False."""
+    """Fake client that delivers publishes and retained messages on a FakeNetwork."""
 
     def __init__(self, network: FakeNetwork | None = None, refuse: bool = False, reject: bool = False,
                  ack: bool = True) -> None:

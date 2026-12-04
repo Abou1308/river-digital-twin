@@ -1,4 +1,4 @@
-"""The single message type that travels over the broker: one sensor reading."""
+"""The message type that travels over the broker: one sensor reading."""
 
 from __future__ import annotations
 

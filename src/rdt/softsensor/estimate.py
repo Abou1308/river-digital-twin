@@ -1,16 +1,4 @@
-"""The output of every soft sensor: a joint estimate of all metals at one station and time, in log space.
-
-Working in natural-log space keeps concentrations positive, makes errors multiplicative (which is
-how they behave in the data) and lets correlated metals (Cd/Pb/Zn) share one covariance matrix.
-
-Shape of the uncertainty (`tail_df`):
-  None   normal in log space (log-normal concentrations).
-  df     multivariate Student-t in log space with `df` degrees of freedom: big misses are more common
-         than a normal allows, as observed for lab results (analysis/06_interval_shape_check.py). The t is
-         rescaled so that its central 90% interval equals the normal one with the same `cov_log`: the
-         90% range does not change; narrower ranges get narrower and wider ranges get wider.
-  `cov_log` is therefore a scale matrix, not the covariance, when `tail_df` is set.
-"""
+"""Joint estimate of all metals at one station and time, in natural-log space."""
 
 from __future__ import annotations
 
@@ -25,23 +13,21 @@ _Z90 = NormalDist().inv_cdf(0.95)
 
 
 def tail_quantile(p: float, tail_df: float | None) -> float:
-    """Standardised p-quantile of the log-space error shape (normal, or the 90%-matched Student-t)."""
+    """Standardised p-quantile of the log-space error shape."""
     if tail_df is None:
         return NormalDist().inv_cdf(p)
     return float(stats.t.ppf(p, tail_df) * _Z90 / stats.t.ppf(0.95, tail_df))
 
 
 def tail_cdf(z: float, tail_df: float | None) -> float:
-    """Probability below the standardised value `z` under the error shape; the inverse of `tail_quantile`."""
+    """Probability below the standardised value `z`; the inverse of `tail_quantile`."""
     if tail_df is None:
         return NormalDist().cdf(z)
     return float(stats.t.cdf(z * stats.t.ppf(0.95, tail_df) / _Z90, tail_df))
 
 
 def tail_draws(n: int, m: int, tail_df: float | None, rng: np.random.Generator) -> np.ndarray:
-    """(n, m) independent standardised draws; multiply by a Cholesky factor of `cov_log` for joint draws.
-    For a Student-t, all metals of one draw share one chi-square factor, so the result is a multivariate t
-    (correlation between metals kept; a big miss tends to hit correlated metals together)."""
+    """Standardised draws of shape (n, m); all metals of one draw share a chi-square factor for Student-t."""
     z = rng.standard_normal((n, m))
     if tail_df is None:
         return z
@@ -82,7 +68,7 @@ class MetalEstimate:
         return dict(zip(self.metals, lo, strict=True)), dict(zip(self.metals, hi, strict=True))
 
     def sample(self, n: int, rng: np.random.Generator | None = None) -> np.ndarray:
-        """Draw `n` joint samples in mg/kg dw, shape (n, n_metals). Used for class probabilities."""
+        """Draw `n` joint samples in mg/kg dw, shape (n, n_metals)."""
         rng = rng or np.random.default_rng()
         # eigen-decomposition instead of Cholesky: also works for a singular (zero-variance) matrix
         vals, vecs = np.linalg.eigh(self.cov_log)

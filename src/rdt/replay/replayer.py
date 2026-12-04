@@ -18,11 +18,7 @@ log = logging.getLogger(__name__)
 class Replayer:
     """Publishes each row of `readings` to its sensor's topic when the simulated clock reaches it.
 
-    `readings` must already be restricted to the replay window (and to the tiers being streamed):
-    the replayer does no filtering, which keeps the leakage boundary in one place (the caller).
-    If it has an `available_utc` column (lab results published after the lab turnaround), messages
-    are published at that time and `readings` must be sorted by it; otherwise at `time_utc`.
-    """
+    `readings` must already be restricted to the replay window; the replayer does no filtering."""
 
     def __init__(
         self,
@@ -40,7 +36,7 @@ class Replayer:
         self.finished = threading.Event()
 
     def run(self) -> int:
-        """Replay all readings (blocking). Returns the number of messages published."""
+        """Replay all readings (blocking); return the number of messages published."""
         r = self.readings
         avail = r["available_utc"] if "available_utc" in r.columns else r["time_utc"]
         rows = zip(r["time_utc"], avail, r["sensor_id"], r["value"], r["censored"], r["qc"])

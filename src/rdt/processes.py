@@ -1,11 +1,6 @@
-"""The replay and the twin as separate processes connected by an MQTT broker (`rdt replay`, `rdt twin`).
+"""The replay and the twin as separate processes connected by an MQTT broker.
 
-Handshake: the twin process subscribes and then sets the retained status ``twin`` to "ready". The replay
-process waits for it before publishing, because MQTT does not keep messages for clients that have not
-subscribed yet. The replay ends with the status ``replay`` = "finished <n>", and the twin process has
-finished once it has received all n sensor messages (the status and the last sensor messages travel on
-different topics, so they may arrive in either order).
-"""
+The replay waits for the twin's "ready" status because MQTT does not keep messages for absent subscribers."""
 
 from __future__ import annotations
 
@@ -53,7 +48,7 @@ class ReplayProgress:
 
 
 def connect(cfg: Config, host: str | None = None, owns_status: str | None = None) -> MqttBroker:
-    """Connect to the broker in `cfg.broker.mqtt`; `host` overrides its host (e.g. the Compose service name)."""
+    """Connect to the broker in `cfg.broker.mqtt`; `host` overrides its host."""
     mq = cfg.broker.mqtt
     return MqttBroker(host or mq.get("host", "localhost"), int(mq.get("port", 1883)), owns_status=owns_status)
 
@@ -77,7 +72,7 @@ def wait_for_twin(broker: MqttBroker, timeout_s: float) -> None:
 
 def run_replay(cfg: Config, broker: MqttBroker, speed: float | None | str = "config",
                ready_timeout_s: float = 600.0) -> int:
-    """Wait for the twin, publish the replay window and announce the end. Returns the number of messages."""
+    """Wait for the twin, publish the replay window and announce the end; return the message count."""
     wait_for_twin(broker, ready_timeout_s)
     # Built only now: the simulated clock starts when the replayer is created, so waiting for the twin
     # must not count as replayed time.

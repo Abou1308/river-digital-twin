@@ -1,53 +1,4 @@
-"""Dash app. Reads only from the `StateStore` (never from the twin directly), polling on an interval.
-
-What the dashboard shows (kept here rather than as text on the page):
-
-Overview card (top, rdt/dashboard/overview.py): a map of the stations and rivers (simplified courses, display
-only); downstream of each modelled station a stretch of river is coloured by what the "Colour the map by"
-dropdown shows (most likely water-bed or land class, or the chance a use is allowed) on the viewed day; clicking a station
-selects it. Next to it three tiles for the selected station: most likely water-bed class, most likely land
-class (in words: what it can be used for) and the age of the newest lab sample with the sampling advice.
-Below the tiles, per metal, the twin's median and 90% range against the water-bed class zones: each metal's
-own limits are written at the zone borders, and each row is stretched so that they line up (one
-equal-width zone per class, log scale between the limits; see `overview.meter_position`). The metal
-furthest right decides the class (★).
-
-Main chart, top panel: the twin's estimate of the selected metal in suspended sediment at the selected
-station (median, solid line), lab results (points; white = below detection limit), the reference model
-(dashed; config `softsensor.reference`, by default `ridge_log`: a ridge regression on the same sensor
-inputs plus the last known lab value and its age, see rdt/softsensor/baselines.py) and the water-bed
-class limits (dotted; Rbk 2022 tabel 2, converted from standard soil to the sediment's current lutum /
-organic matter, so they can be compared with the measured values directly). Lab results become known `softsensor.lab_delay_d` days after sampling.
-The shaded band is the 90% range for a lab result: where a sample taken at that moment is expected to
-fall 9 times out of 10, given the sensor data and the lab results received so far. On the log scale it
-is mean +- 1.645 sd, with variance P (level uncertainty) + Q * days since the last result (drift) +
-R (sample-to-sample noise), widened by a per-metal factor calibrated on the training period
-(see rdt/softsensor/kalman.py). It widens between lab results and narrows when one arrives.
-The error shape beyond the 90% range is heavier-tailed than a normal (Student-t fitted on training,
-`MetalEstimate.tail_df`): the band itself is unchanged, but the class probabilities below allow for
-big misses as often as they happened in the past.
-
-Main chart, lower panels: the sensor inputs on the same time axis (zooming one zooms all). Each panel
-has a selector for the window statistic shown (e.g. 24-h / 7-day / 30-day mean, 30-day max), computed
-from the readings as the twin receives them (arrival rules applied) at day resolution and plotted at
-the end of the window. Options marked "model input" are the ones the soft sensor uses.
-
-Day viewer (top bar): the replay is computed in the background (as fast as possible) and the dashboard
-shows one day at a time: play / pause, step a day or a week, or drag the slider to any day computed so
-far. Every panel shows what the twin knew at the end of that day: estimates up to then, lab results only
-once they had arrived (`softsensor.lab_delay_d` after sampling), alerts once raised. The orange line marks
-the viewed day. The alert light counts warnings raised in the 30 days before; the full log opens on click.
-
-Accuracy table: each lab result, when it arrives, is compared with what the twin predicted for the
-sample time and with what the reference model predicted for it (both before the result was known).
-Error = |prediction - lab| / lab; "about equal" = less than 1 percentage point apart. This is a running
-tally, not a significance test: the statistical tests are in analysis/04_soft_sensor_evaluation.py.
-
-Dredging use cases: probability that a lab sample of the suspended sediment taken on the viewed day would fall in each
-quality class and meet the metal requirements of each use case (Regeling bodemkwaliteit 2022 / Bal),
-from joint Monte Carlo draws of the twin's estimate (rdt/quality, docs/DREDGING_THRESHOLDS.md). Only
-the metals measured here are assessed, so this is a necessary condition, not a full classification.
-"""
+"""Dash app that reads only from the `StateStore` and polls it on an interval."""
 
 from __future__ import annotations
 
@@ -96,13 +47,13 @@ WINDOW_NAMES = {1: "24h", 3: "3d", 7: "7d", 30: "30d"}     # days -> window name
 
 
 def parse_sensor_option(option: str) -> tuple[str, int]:
-    """'mean_7' -> ('mean', 7)."""
+    """Split an option such as 'mean_7' into ('mean', 7)."""
     stat, days = option.split("_")
     return stat, int(days)
 
 
 def feature_name(prefix: str, option: str) -> str:
-    """The model feature an option corresponds to: ('q', 'mean_7') -> 'q_mean_7d'."""
+    """Return the model feature of an option, e.g. ('q', 'mean_7') gives 'q_mean_7d'."""
     stat, days = parse_sensor_option(option)
     return f"{prefix}_{stat}_{WINDOW_NAMES[days]}"
 
@@ -154,7 +105,7 @@ def _step_button(button_id: str) -> html.Button:
 
 
 def _viewer_bar() -> html.Header:
-    """Top bar: step / play buttons, speed, the viewed date, the alert light and the day slider."""
+    """Top bar with the step and play buttons, speed, viewed date, alert light and day slider."""
     return html.Header(className="viewer", children=[
         html.Div(className="viewer-row", children=[
             _step_button("back-7"),
@@ -262,16 +213,7 @@ def _accuracy_card(ref_name: str) -> html.Section:
 # --- the data behind the callbacks, and the callbacks themselves --------------------------------------
 
 class Dashboard:
-    """Reads the store for the viewed day and turns it into what each callback returns.
-
-    `quality`: the twin's quality assessor; only its (static) regulation table and settings are read here,
-    to draw the class limits and label the panel. The assessments themselves come from the store.
-    `units`: sensor_id -> unit (panel titles; a station without a sensor gets its selector disabled).
-    `features`: the soft sensor's inputs, marked as "model input" in the sensor selectors.
-    `reference`: kind of the reference model run alongside the twin (config `softsensor.reference`).
-    `sampling`: policy behind the "take a lab sample now?" advice (config `sampling`); None hides it.
-    `replay_start`: first day of the day viewer (config `periods.replay_start`); None shows everything
-    received so far. `replay_finished`: tells the viewer the replay is complete (so the last day is too)."""
+    """Reads the store for the viewed day and turns it into what each callback returns."""
 
     def __init__(self, store: StateStore, network: RiverNetwork, metals: tuple[str, ...],
                  quality: QualityAssessor | None, units: dict[str, str], features: tuple[str, ...],
@@ -315,8 +257,7 @@ class Dashboard:
 
     # -- the viewed day -----------------------------------------------------------------------------
     def last_viewable_day(self) -> tuple[int, bool]:
-        """(last viewable replay day, replay finished). While the replay is still being computed, the day in
-        progress is not viewable yet, so a day never changes once it can be viewed."""
+        """Return (last viewable replay day, replay finished)."""
         sim_time = self.store.sim_time()
         finished = self.replay_finished is not None and self.replay_finished()
         if sim_time is None or self.replay_start is None:
@@ -327,7 +268,7 @@ class Dashboard:
         return max(0, days - 1), finished
 
     def day_end(self, day: int | None) -> datetime:
-        """End of the viewed day: panels show what was known before this moment."""
+        """End of the viewed day."""
         if self.replay_start is None:                 # no viewer: everything received so far
             sim_time = self.store.sim_time()
             if sim_time is None:
@@ -339,7 +280,7 @@ class Dashboard:
         return self.replay_start.date() + timedelta(days=int(day or 0))
 
     def on_day_text(self, day: int | None) -> str:
-        """' on 02 Dec 2024' for headings, or '' without a day viewer."""
+        """Heading text such as ' on 02 Dec 2024', or '' without a day viewer."""
         if self.replay_start is None:
             return ""
         return f" on {self.day_date(day):%d %b %Y}"
@@ -374,7 +315,7 @@ class Dashboard:
         return None
 
     def lab_results_until(self, station: str, day_end: datetime) -> list[LabComparison]:
-        """Lab results that had arrived before `day_end` (each with the twin's prediction for it)."""
+        """Lab results that had arrived before `day_end`."""
         return [c for c in self.store.comparisons(station) if c.arrival_utc < day_end]
 
     def last_lab_sample(self, station: str, day_end: datetime) -> datetime | None:
@@ -406,7 +347,7 @@ class Dashboard:
     # -- class limits ----------------------------------------------------------------------------------
     @staticmethod
     def soil_properties(assessment: QualityAssessment | None) -> tuple[float, float]:
-        """(clay %, organic matter %) used for the soil-type correction; standard soil before any estimate."""
+        """Return (clay %, organic matter %), using standard soil before any estimate."""
         if assessment is None:
             return STANDARD_LUTUM_PCT, STANDARD_OM_PCT
         return assessment.lutum_pct, assessment.om_pct
@@ -419,7 +360,7 @@ class Dashboard:
         return [self.quality.measured_limit(metal, column, lutum_pct, om_pct) for column in WATER_BOUNDS]
 
     def class_lines(self, station: str, metal: str, day_end: datetime) -> list[tuple[str, float]]:
-        """Water-bed class limits as (label, measured concentration) for the latest clay / organic matter."""
+        """Water-bed class limits as (label, concentration) for the latest clay and organic matter."""
         if not self.has_limits(metal):
             return []
         lutum_pct, om_pct = self.soil_properties(self.latest_assessment(station, day_end))
@@ -461,8 +402,7 @@ class Dashboard:
 
     # -- callbacks ---------------------------------------------------------------------------------------
     def navigate(self, tick, play_clicks, step_clicks, day, slider_max, playing, speed) -> dict:
-        """Moves the viewed day: play (one step per refresh), the step buttons, or the slider. Any manual
-        move pauses playback. `tick`, `play_clicks` and `step_clicks` only trigger the callback."""
+        """Move the viewed day; any manual move pauses playback."""
         trigger = ctx.triggered_id
         last_day, finished = self.last_viewable_day()
         old_day = int(day or 0)
@@ -504,7 +444,7 @@ class Dashboard:
         }
 
     def sensor_options(self, station) -> dict:
-        """Options for the selected station: model inputs marked, selector off if the station lacks the sensor."""
+        """Sensor options for the selected station."""
         options, disabled = [], []
         for kind, panel in SENSOR_PANELS.items():
             kind_options = []
@@ -517,7 +457,7 @@ class Dashboard:
         return {"options": options, "disabled": disabled}
 
     def pick_station(self, click) -> str:
-        """Clicking a station on the map selects that station everywhere."""
+        """Select the station clicked on the map."""
         if not click or not click.get("points"):
             return no_update
         station = click["points"][0].get("customdata")
@@ -635,7 +575,7 @@ def create_app(
     replay_start: datetime | None = None,
     replay_finished: Callable[[], bool] | None = None,
 ) -> Dash:
-    """Build the Dash app. Arguments: see `Dashboard`."""
+    """Build the Dash app."""
     dashboard = Dashboard(store, network, metals, quality, units or {}, features, reference, property_window,
                           sampling, replay_start, replay_finished)
     app = Dash(__name__, title=TITLE, assets_folder=str(Path(__file__).parent / "assets"))

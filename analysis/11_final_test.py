@@ -1,12 +1,6 @@
-"""Final check on the untouched test period: old soft sensor vs. the one with this round's changes.
+"""Final test of the soft sensor on eval_primary (2021-2024), after fitting on data before 2021.
 
-Changes (chosen on 2018-2020 only, analysis/10 and the gross-error rule in kalman.py):
-  - lab values more than 10x above or below the station's normal value are ignored (reject_factor=10)
-  - the link between the lab errors of the five metals is capped at 0.6 (noise_corr_cap=0.6)
-Fit on everything before 2021-01-01, then 2021-2024 (period eval_primary) is streamed with a 14-day lab
-delay; every lab result is predicted before it is known. Run once; do not tune on this result.
-
-Usage: python analysis/11_final_test.py [config.yaml] -> analysis/results/11_final_test.txt
+Output goes to analysis/results/11_final_test.txt.
 """
 import sys
 import warnings

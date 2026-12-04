@@ -6,28 +6,26 @@ import numpy as np
 
 
 def median_abs_pct_error(observed: np.ndarray, predicted: np.ndarray) -> float:
-    """Median of |pred - obs| / obs, in percent (the metric used in the exploration)."""
+    """Median of |pred - obs| / obs, in percent."""
     observed, predicted = np.asarray(observed, float), np.asarray(predicted, float)
     return float(np.nanmedian(np.abs(predicted - observed) / observed) * 100)
 
 
 def interval_coverage(observed: np.ndarray, lower: np.ndarray, upper: np.ndarray) -> float:
-    """Fraction of observations inside [lower, upper]; should match the nominal level (e.g. 0.9)."""
+    """Fraction of observations inside [lower, upper]."""
     observed = np.asarray(observed, float)
     return float(np.mean((observed >= np.asarray(lower)) & (observed <= np.asarray(upper))))
 
 
 def brier_score(probabilities: np.ndarray, observed: np.ndarray) -> float:
-    """Multi-class Brier score: mean squared distance between the predicted class probabilities
-    (shape (n, n_classes)) and the observed class as a one-hot vector. 0 is perfect; 2 is certain and wrong."""
+    """Multi-class Brier score; 0 is perfect and 2 is certain and wrong."""
     p = np.asarray(probabilities, float)
     onehot = np.eye(p.shape[1])[np.asarray(observed, int)]
     return float(np.mean(np.sum((p - onehot) ** 2, axis=1)))
 
 
 def class_scores(probabilities: np.ndarray, observed: np.ndarray) -> dict:
-    """Brier score, accuracy of the most likely class, confusion matrix (rows observed, columns
-    predicted) and observed class shares, for class indices `observed` (shape (n,))."""
+    """Brier score, accuracy, confusion matrix (rows observed) and observed class shares."""
     p, obs = np.asarray(probabilities, float), np.asarray(observed, int)
     k = p.shape[1]
     pred = p.argmax(axis=1)
@@ -45,8 +43,7 @@ def class_scores(probabilities: np.ndarray, observed: np.ndarray) -> dict:
 # --- significance of differences between models (autocorrelation-aware) ----------------------------
 
 def diebold_mariano(loss_diff: np.ndarray, lag: int) -> tuple[float, float]:
-    """Diebold-Mariano test of mean(loss_diff) = 0 with Newey-West (HAC) variance and the
-    Harvey-Leybourne-Newbold small-sample correction. Returns (statistic, two-sided p)."""
+    """Diebold-Mariano test with Newey-West variance; returns (statistic, two-sided p)."""
     from scipy import stats
 
     d = np.asarray(loss_diff, float)
@@ -64,7 +61,7 @@ def diebold_mariano(loss_diff: np.ndarray, lag: int) -> tuple[float, float]:
 
 def block_bootstrap_median_diff(a: np.ndarray, b: np.ndarray, block: int, n_boot: int = 2000,
                                 seed: int = 0) -> tuple[float, float]:
-    """95% circular block-bootstrap interval of median(a) - median(b) for paired, time-ordered errors."""
+    """95% circular block-bootstrap interval of median(a) - median(b) for paired errors."""
     a, b = np.asarray(a, float), np.asarray(b, float)
     rng = np.random.default_rng(seed)
     n = len(a)

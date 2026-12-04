@@ -1,21 +1,4 @@
-"""Sensor health: is each live sensor still sending sensible readings?
-
-Three faults, checked on the continuous sensors the soft sensor uses (discharge, turbidity, daily SPM):
-
-  silent      no reading for longer than `silent_after` (per kind). Checked whenever simulated time moves
-              on, so a sensor that stops is noticed while the others keep running.
-  stuck       exactly the same value for longer than `stuck_after` (per kind). Not checked for daily SPM:
-              it often repeats its detection limit (5 mg/l) for weeks, which is a real low value, not a fault.
-  impossible  a reading the arrival rules reject (not a number, or turbidity / discharge / SPM <= 0;
-              rdt/data/cleaning.py). The feature builder already ignores such readings; this only reports
-              them, at most once per `invalid_cooldown` per sensor.
-
-Each fault raises one warning when it starts and one info message when the sensor is fine again, so a
-105-day outage (Eijsden turbidity, 2021-2024) is two alerts, not thousands. Default thresholds, from the
-2012-2024 data: discharge (every 10 min) never had a gap over 5 h; turbidity (hourly) and discharge
-repeated a value for at most ~5 h in normal operation (99.9% of runs under 3 h before 2021); daily SPM
-gaps of 1-2 days are common.
-"""
+"""Sensor health checks: silent, stuck and impossible readings."""
 
 from __future__ import annotations
 
@@ -56,7 +39,7 @@ class SensorHealthMonitor:
     _tracks: dict[tuple[str, str, str], _Track] = field(default_factory=dict)
 
     def observe(self, station: str, kind: str, msg: SensorMessage) -> list[Alert]:
-        """One reading of a sensor arrived (call for every reading, valid or not)."""
+        """Register one reading of a sensor, valid or not."""
         if kind not in MONITORED_KINDS:
             return []
         tr = self._tracks.setdefault((station, kind, msg.sensor_id), _Track())
@@ -96,7 +79,7 @@ class SensorHealthMonitor:
         return alerts
 
     def check(self, now: datetime) -> list[Alert]:
-        """Simulated time moved on to `now`: report sensors that have gone silent."""
+        """Report sensors that have gone silent as of simulated time `now`."""
         alerts = []
         for (station, kind, _), tr in self._tracks.items():
             if tr.silent or tr.last_seen is None:

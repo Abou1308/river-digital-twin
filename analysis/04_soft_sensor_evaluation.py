@@ -1,17 +1,6 @@
-"""Evaluation of the soft sensors (package `rdt.softsensor`) on eval_primary 2021-2024.
+"""Evaluates the soft sensors on eval_primary (2021-2024) for several lab delays.
 
-Setup, as in the live twin:
-  * fitted on training lab samples (2012-2020) with inputs from cleaned readings (training-only QC rules);
-  * test inputs from readings as delivered, with only the automatic arrival rules;
-  * a lab result becomes available `delay` days after its sample time; the prediction for each test
-    sample uses only results that had arrived strictly before that sample's time (no peeking);
-  * 2025 (eval_secondary) is not used.
-
-Models: kalman (main), ridge_log (sensors + last known lab value; best model in 03), persistence.
-Per station / metal / delay: median absolute % error, coverage of the 90% prediction interval
-(should be ~90%), and Diebold-Mariano (HAC) + block-bootstrap tests of kalman vs the others.
-
-Usage: python analysis/04_soft_sensor_evaluation.py [config.yaml]
+Fit on training (2012-2020); output goes to analysis/results/.
 """
 import sys
 import warnings

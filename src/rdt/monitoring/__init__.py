@@ -1,4 +1,4 @@
-"""Live comparison of predictions with lab results, drift detection and evaluation metrics."""
+"""Drift detection, sensor health and evaluation metrics for the live twin."""
 
 from rdt.monitoring.cusum import CusumDetector
 from rdt.monitoring.drift import DriftDetector, IntervalExceedanceDetector

@@ -1,9 +1,4 @@
-"""Shared vocabulary: metals, sensor kinds and per-sensor metadata.
-
-Sensor ids follow the pattern ``<station>_<kind>`` (see sensors.csv), e.g. ``lobith_turbidity``,
-``eijsden_spm_cd``, ``lobith_water_zn_total``. `SensorInfo` turns that into structured fields so the
-rest of the code never has to parse ids by hand.
-"""
+"""Shared vocabulary: metals, sensor kinds and per-sensor metadata."""
 
 from __future__ import annotations
 
@@ -55,7 +50,7 @@ def _classify(sensor_id: str, station: str) -> tuple[SensorKind, str | None, str
 
 
 def sensor_catalog(sensors: pd.DataFrame) -> dict[str, SensorInfo]:
-    """Build {sensor_id: SensorInfo} from the sensors table (as returned by `load_sensors`)."""
+    """Build {sensor_id: SensorInfo} from the sensors table."""
     catalog: dict[str, SensorInfo] = {}
     for sid, row in sensors.iterrows():
         kind, metal, prop = _classify(str(sid), row["station"])

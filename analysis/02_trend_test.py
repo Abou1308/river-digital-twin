@@ -1,24 +1,6 @@
-"""Long-term trend test for metal concentrations: seasonal Mann-Kendall with Sen's slope.
+"""Seasonal Mann-Kendall trend test with Sen slope for metal concentrations.
 
-Method
-------
-1. Each station/metal series is reduced to one value per calendar month per year (monthly median of
-   log concentration). This is the usual input for a seasonal trend test and removes the effect of
-   having several samples in some months.
-2. Seasonal Kendall test (Hirsch, Slack & Smith 1982): a Mann-Kendall S statistic is computed within
-   each calendar month across years (January 2012 vs January 2013 ...), so seasonality cannot create
-   a false trend. The 12 S values are summed.
-3. Variance with the Hirsch & Slack (1984) covariance correction: months are not independent of each
-   other (a high-level year is high in every month), so the variance of the summed S includes the
-   covariances between months. This is the correction for serial dependence.
-4. Seasonal Sen slope: median of all within-month slopes between years, on log scale, reported as
-   % change per year with a 95% interval (from the same variance).
-
-Two runs per series:
-  training  2012-2020  - this is what may inform model design (no peek at the evaluation years)
-  all       2012-2025  - descriptive, for the report
-
-Usage: python analysis/02_trend_test.py data/dataset/model_table.csv
+Runs on the training period (2012-2020) and on all years (2012-2025).
 """
 import sys
 
@@ -37,7 +19,7 @@ def sgn(x):
 
 
 def seasonal_mk(table):
-    """table: DataFrame years x months (log values, NaN = missing). Returns S, var (Hirsch-Slack), z, p."""
+    """Return S, variance, z and p for a years x months table of log values (NaN = missing)."""
     X = table.values  # n years x 12 months
     n, p = X.shape
     S = np.zeros(p)

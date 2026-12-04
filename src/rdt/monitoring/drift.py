@@ -1,9 +1,4 @@
-"""Drift detection on incoming lab results.
-
-Every lab result is compared with the soft sensor's prediction made *just before* it arrived.
-The standardised innovation  z = (ln observed - mean_log) / sd_log  should be ~N(0, 1) if the model
-is well calibrated; persistent bias or excess spread signals drift.
-"""
+"""Drift detection on incoming lab results."""
 
 from __future__ import annotations
 
@@ -28,10 +23,7 @@ class DriftDetector(ABC):
 
 
 class IntervalExceedanceDetector(DriftDetector):
-    """Alert when `k` consecutive results fall outside the central `level` interval.
-
-    Detects large misses only; `CusumDetector` (monitoring/cusum.py, the default) also detects gradual bias.
-    """
+    """Alert when `k` consecutive results fall outside the central `level` interval."""
 
     def __init__(self, k: int = 3, level: float = 0.9) -> None:
         from statistics import NormalDist

@@ -1,5 +1,4 @@
-"""Words and tables on the dashboard: summaries, verdicts, the accuracy scoreboard and the sampling
-advice. Data in, strings / table rows out."""
+"""Summaries, verdicts, the accuracy scoreboard and the sampling advice as strings and table rows."""
 
 from __future__ import annotations
 
@@ -79,8 +78,7 @@ def alerts_until(alerts: list[Alert], day_end: datetime) -> list[Alert]:
 
 
 def alert_light(alerts: list[Alert], day_end: datetime) -> tuple[str, str]:
-    """(text, css class) of the alert light: red with a count when warnings were raised in the 30 days
-    before `day_end`, green otherwise. Info alerts (e.g. the class got better) only go to the log."""
+    """Return (text, css class) of the alert light, based on warnings in the 30 days before `day_end`."""
     window_start = day_end - RECENT_ALERTS
     recent_warnings = [a for a in alerts if a.severity != "info" and window_start <= a.raised_utc < day_end]
     if recent_warnings:
@@ -91,8 +89,7 @@ def alert_light(alerts: list[Alert], day_end: datetime) -> tuple[str, str]:
 # --- accuracy: twin vs reference, over the lab results received so far ---------------------------------
 
 def comparison_table(comparisons: list[LabComparison]) -> pd.DataFrame:
-    """One row per usable lab result (reference prediction known, not censored, above zero), with the
-    % error of the twin and of the reference, sorted by sample time."""
+    """One row per usable lab result with the % error of the twin and of the reference."""
     usable = [c for c in comparisons if c.reference_median is not None and not c.censored and c.observed > 0]
     df = pd.DataFrame([{"time": c.time_utc, "metal": c.metal, "observed": c.observed,
                         "twin": c.predicted_median, "reference": c.reference_median,
@@ -107,7 +104,7 @@ def comparison_table(comparisons: list[LabComparison]) -> pd.DataFrame:
 
 
 def accuracy_verdict(twin_error: float, reference_error: float, ref_name: str) -> str:
-    """A running tally, not a significance test (see analysis/04_soft_sensor_evaluation.py)."""
+    """A running tally, not a significance test."""
     if abs(twin_error - reference_error) < 1:
         return "about equal"
     if twin_error < reference_error:
@@ -117,8 +114,7 @@ def accuracy_verdict(twin_error: float, reference_error: float, ref_name: str) -
 
 def scoreboard_rows(comparisons: list[LabComparison], metals: tuple[str, ...],
                     ref_name: str = "reference") -> list[dict[str, str]]:
-    """Per metal: each lab result compared with what the twin and the reference predicted for the sample
-    time, before the result was known."""
+    """Per metal: each lab result compared with the twin and reference predictions made before it."""
     df = comparison_table(comparisons)
     rows = []
     for metal in metals:
@@ -140,7 +136,7 @@ def scoreboard_rows(comparisons: list[LabComparison], metals: tuple[str, ...],
 
 
 def table_columns(rows: list[dict[str, str]]) -> list[dict[str, str]]:
-    """DataTable columns: every key that appears in the rows, in order of first appearance."""
+    """DataTable columns: every key in the rows, in order of first appearance."""
     names: list[str] = []
     for row in rows:
         for name in row:
@@ -160,7 +156,7 @@ def class_summary(q: QualityAssessment | None) -> str:
 
 
 def quality_summary(q: QualityAssessment | None, property_window: int, corg_to_om: float) -> str:
-    """How the classes were reached: time, most likely classes and the soil-type correction used."""
+    """Summary of how the classes were reached."""
     if q is None:
         return "No assessment yet: waiting for the first estimate."
     water, land = q.most_likely("water"), q.most_likely("land")
@@ -177,8 +173,7 @@ def quality_summary(q: QualityAssessment | None, property_window: int, corg_to_o
 
 def sampling_advice(policy, q: QualityAssessment | None, now: datetime | None,
                     last_sample: datetime | None) -> tuple[str, str, str, str]:
-    """(headline, explanation, css class, hover text with the rule) for the "take a lab sample now?" box.
-    `last_sample`: sample time of the newest lab result received (samples at the lab are not yet known)."""
+    """Return (headline, explanation, css class, hover text) for the sampling advice box."""
     if policy is None or now is None:
         return "", "", "advice hidden", ""
     recommendation = policy.recommend(now, q, last_sample)

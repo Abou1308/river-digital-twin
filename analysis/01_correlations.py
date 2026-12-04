@@ -1,26 +1,6 @@
-"""Metal-sensor Spearman correlations with autocorrelation- and seasonality-aware significance.
+"""Spearman correlations between metals and sensor features, with autocorrelation-aware significance.
 
-Naive Spearman p-values assume independent samples. Lab samples here are ~weekly (Eijsden) or
-~biweekly (Lobith) and strongly autocorrelated, and both metals and sensors are seasonal. This
-script reports, per station / metal / sensor feature:
-
-  rho, p_naive          ordinary Spearman (assumes independence: too optimistic)
-  n_eff, p_neff         effective sample size from the rank autocorrelations of both series
-                        (Pyper & Peterman 1998: 1/n_eff = 1/n + 2/n * sum_j (n-j)/n * r_xx(j) r_yy(j),
-                        j = 1..n/5), t-test with n_eff - 2 df
-  p_shift               circular-shift test: the sensor series is shifted against the metal series by
-                        every offset of at least one year; p = share of shifts with |rho| >= observed.
-                        Keeps each series' own autocorrelation and seasonality.
-  rho_anom, p_anom_neff Spearman of monthly anomalies (each value minus its station's median for that
-                        calendar month), with the same n_eff correction. Answers: does the relation
-                        hold beyond the shared seasonal cycle?
-
-Samples are treated as an ordered sequence (sampling is near-regular: 90% of gaps are exactly 7 / 14 d).
-
-Usage: python analysis/01_correlations.py data/dataset/model_table.csv [period]
-
-period (optional): e.g. "training" to use only 2012-2020. Use "training" for anything that informs
-feature selection, so the evaluation years (2021-2025) stay unseen.
+Use the "training" period argument for anything that informs feature selection.
 """
 import sys
 import warnings

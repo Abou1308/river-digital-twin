@@ -1,10 +1,4 @@
-"""Chart builders: data in, plotly figure out. No Dash and no state, so they are easy to test and reuse in
-notebooks.
-
-Every figure is a plain dict ({"data": [...], "layout": {...}}), which Dash accepts as it is. Building
-`go.Figure` objects instead validates every data point, which took ~0.1 s per trace with a few years of
-history and, with the dashboard redrawing every second in the same process, slowed the replay down.
-"""
+"""Chart builders that take data and return plotly figures as plain dicts."""
 
 from __future__ import annotations
 
@@ -34,9 +28,7 @@ def metal_timeseries(
     ref_name: str = "reference",
     ref_steps: bool = False,
 ) -> dict:
-    """The twin's median with its `level` range, lab results as points, class limits [(label, value)] as
-    dotted lines and (optional) the reference model's median as a dashed line. `ref_steps`: draw the
-    reference as a staircase, for a model that only changes when a lab result arrives."""
+    """Median with its `level` range, lab results, class limit lines and an optional reference line."""
     data: list[dict] = []
     if estimates:
         times = [row.time for row in estimates]
@@ -80,9 +72,7 @@ class SensorPanel(NamedTuple):
 
 
 def with_sensor_panels(metal_fig: dict, panels: list[SensorPanel], metal_share: float = 0.46) -> dict:
-    """Stack sensor panels under the metal chart on one shared time axis, so a flood or turbidity peak
-    lines up with the metal estimate above it; zooming one zooms all. Every panel is boxed and titled,
-    with a gap between panels. The metal chart takes the top `metal_share` of the height."""
+    """Stack sensor panels under the metal chart on one shared time axis."""
     n_panels = len(panels)
     gap = 0.075
     panel_height = (1 - metal_share - gap * n_panels) / max(n_panels, 1)
@@ -122,7 +112,7 @@ def _panel_title(text: str, top: float, colour: str) -> dict:
 
 
 def mark_day(fig: dict, day_end: datetime) -> dict:
-    """Vertical line at the end of the viewed day, across all panels of the figure."""
+    """Vertical line at the end of the viewed day, across all panels."""
     layout = fig["layout"]
     line = {"type": "line", "xref": "x", "yref": "paper", "x0": day_end.isoformat(), "x1": day_end.isoformat(),
             "y0": 0, "y1": 1, "line": {"color": DAY_MARKER, "width": 1.5}}
@@ -133,7 +123,7 @@ def mark_day(fig: dict, day_end: datetime) -> dict:
 # --- accuracy ---------------------------------------------------------------------------------------------
 
 def running_error(comparisons, metal: str, ref_name: str = "reference") -> dict:
-    """Median % error over all lab results received so far, twin vs reference, as results come in."""
+    """Median % error over all lab results received so far, twin vs reference."""
     df = comparison_table(comparisons)
     data = []
     results = df[df["metal"] == metal] if not df.empty else df
@@ -158,9 +148,7 @@ CLASS_BARS = (("land", "On land", "Rbk table 1 (land)"), ("water", "In water", "
 
 
 def class_bars(q: QualityAssessment | None) -> dict:
-    """Class probabilities on one day as two 100% bars: one for putting the sediment back in water (Rbk
-    tabel 2), one for using it on land (tabel 1). Both use the same colour order, green (cleanest class) to
-    red (most contaminated); the class names are written inside the segments, so there is no legend."""
+    """Class probabilities on one day as two 100% bars, for water and for land."""
     data = []
     if q is not None:
         for kind, label, table in CLASS_BARS:
@@ -184,7 +172,7 @@ def class_bars(q: QualityAssessment | None) -> dict:
 
 
 def _segment_text(cls: str, p: float) -> str:
-    """Text inside a class segment: name and chance if wide, the chance only if narrow, nothing if tiny."""
+    """Text inside a class segment: name and chance if wide, chance only if narrow, else none."""
     if p >= 0.25:
         return f"{cls} {p:.0%}"
     if p >= 0.06:
@@ -193,9 +181,7 @@ def _segment_text(cls: str, p: float) -> str:
 
 
 def use_case_bars(q: QualityAssessment | None, uses: dict[str, str]) -> dict:
-    """Per dredging use case: probability that a sample taken now meets the metal requirements, coloured by
-    verdict (likely >= 90%, unlikely <= 10%). Hover: the metal most likely to block it and the legal rule.
-    `uses`: {use case id: name on the chart}, top to bottom."""
+    """Per dredging use case: probability that a sample taken now meets the metal requirements."""
     data = []
     if q is not None:
         names, percents, colours, texts, hovers = [], [], [], [], []

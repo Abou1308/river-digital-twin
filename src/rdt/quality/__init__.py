@@ -1,4 +1,4 @@
-"""From metal estimates to Dutch quality classes and dredging use cases (Rbk 2022 / Bal), with probabilities."""
+"""Quality classes and dredging use cases from metal estimates."""
 
 from rdt.quality.classify import (
     LAND_BOUNDS,

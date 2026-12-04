@@ -1,17 +1,4 @@
-"""CUSUM drift detector on incoming lab results.
-
-Two-sided tabular CUSUM (Page) on the innovations of incoming lab results, kept per station and metal:
-
-    up   = max(0, up   + z - delta)        down = max(0, down - z - delta)
-
-An alarm is raised when either sum exceeds `threshold`; both sums then reset. Unlike
-`IntervalExceedanceDetector`, which needs several large misses in a row, CUSUM also detects a small but
-persistent bias. The defaults are the textbook settings (delta = 0.5 sd, threshold = 5 sd).
-
-The textbook settings assume z ~ N(0, 1). With a Student-t error shape (`MetalEstimate.tail_df`) the
-standardised innovation has heavier tails, so a single large miss would weigh more than intended. z is
-therefore replaced by its normal score: the standard-normal value with the same probability below it.
-"""
+"""Two-sided CUSUM drift detector on the innovations of incoming lab results."""
 
 from __future__ import annotations
 
@@ -34,7 +21,7 @@ def normal_score(prior: MetalEstimate, metal: str, observed: float) -> float:
 
 
 class Cusum:
-    """One two-sided CUSUM; `update` returns "up", "down" or None and resets both sums after an alarm."""
+    """One two-sided CUSUM; `update` returns "up", "down" or None and resets after an alarm."""
 
     def __init__(self, delta: float = 0.5, threshold: float = 5.0) -> None:
         self.delta = delta

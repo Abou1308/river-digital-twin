@@ -1,20 +1,4 @@
-"""From a joint metal estimate to Dutch quality classes and dredging use cases, with probabilities.
-
-Pipeline (per estimate):
-    MetalEstimate --sample--> joint metal draws (measured basis, mg/kg dw)
-    --soil-type correction (Rbk 2022 bijlage G) with the recent lab lutum / organic matter-->
-    standard-soil draws --compare with the limits in rbk2022_metals.csv--> class / pass-fail per draw
-    --> share of draws = probability.
-
-Joint draws (not per-metal probabilities) are used, so the correlation between metals (Cd/Pb/Zn move
-together) is respected when "the worst metal decides". The estimate's covariance is the spread of a *lab
-result* (level uncertainty + drift + sample-to-sample noise), so a probability answers: "if a sample of
-this suspended sediment were analysed now, how likely would it meet this requirement?"
-
-Sources, column meanings and what is not covered: rbk2022_metals.csv header and docs/DREDGING_THRESHOLDS.md.
-Only metals are assessed. A real batch is also tested for organic substances, asbestos, leaching (large-scale
-application) and toxic pressure (spreading on land), so a high probability here is necessary, not sufficient.
-"""
+"""Dutch quality classes and dredging use cases, with probabilities, from a joint metal estimate."""
 
 from __future__ import annotations
 
@@ -103,15 +87,13 @@ def load_thresholds(path: str | Path = THRESHOLDS_CSV) -> pd.DataFrame:
 
 
 def organic_matter_pct(corg_pct: float, factor: float) -> float:
-    """Organic matter from organic carbon. The regulation wants organic matter (NEN 5754, loss on
-    ignition); the lab reports organic carbon. `factor` is an assumption (config quality.corg_to_om)."""
+    """Organic matter from organic carbon; `factor` is an assumption."""
     return corg_pct * factor
 
 
 @dataclass(frozen=True)
 class QualityAssessment:
-    """Probabilities for one station at one time. `limiting`: per use case, the metal most likely to fail
-    it on its own and that probability (None if no metal fails in any draw)."""
+    """Probabilities for one station at one time."""
 
     station: str
     time_utc: datetime
@@ -138,7 +120,7 @@ class QualityAssessor:
         self._arrays: dict[tuple[str, ...], dict[str, np.ndarray]] = {}
 
     def _columns(self, metals: tuple[str, ...]) -> dict[str, np.ndarray]:
-        """Table columns as arrays in the order of `metals` (cached: looked up for every estimate)."""
+        """Table columns as arrays in the order of `metals`, cached."""
         arr = self._arrays.get(metals)
         if arr is None:
             missing = [m for m in metals if m not in self.table.index]
@@ -151,15 +133,14 @@ class QualityAssessor:
 
     # -- soil-type correction ---------------------------------------------------------------------
     def correction_factors(self, metals: tuple[str, ...], lutum_pct: float, om_pct: float) -> np.ndarray:
-        """Multiply a measured concentration by this to get the standard-soil concentration (bijlage G):
-        G_standard = G_measured * (A + 25 B + 10 C) / (A + B lutum + C OM), lutum and OM at least 2%."""
+        """Factor that converts a measured concentration to the standard-soil concentration."""
         col = self._columns(tuple(metals))
         a, b, c = col["A"], col["B"], col["C"]
         lut, om = max(lutum_pct, MIN_PCT), max(om_pct, MIN_PCT)
         return (a + b * STANDARD_LUTUM_PCT + c * STANDARD_OM_PCT) / (a + b * lut + c * om)
 
     def measured_limit(self, metal: str, column: str, lutum_pct: float, om_pct: float) -> float:
-        """A standard-soil limit expressed as a measured concentration for this lutum / OM (for charts)."""
+        """A standard-soil limit expressed as a measured concentration for this lutum and OM."""
         return float(self.table.at[metal, column]) / float(self.correction_factors((metal,), lutum_pct, om_pct)[0])
 
     # -- classification ---------------------------------------------------------------------------
@@ -172,9 +153,7 @@ class QualityAssessor:
         return QualityAssessment(est.station, est.time_utc, lutum, om, from_lab, water, land, allowed, limiting)
 
     def _sample(self, est: MetalEstimate) -> np.ndarray:
-        """Joint draws in mg/kg dw, (n_draws, n_metals). Same distribution as `est.sample` (including the
-        heavy-tailed error shape, `est.tail_df`), but via a Cholesky factor (faster than an eigen- or SVD
-        decomposition each call)."""
+        """Joint draws in mg/kg dw, shape (n_draws, n_metals), via a Cholesky factor."""
         try:
             chol = np.linalg.cholesky(est.cov_log)
         except np.linalg.LinAlgError:                     # not positive definite (e.g. a zero variance)
@@ -183,11 +162,7 @@ class QualityAssessor:
         return np.exp(est.mean_log + z @ chol.T)
 
     def assess_draws(self, measured: np.ndarray, metals: tuple[str, ...], lutum_pct: float, om_pct: float):
-        """`measured`: (n, n_metals) concentrations in mg/kg dw. Returns (water_class, land_class, allowed,
-        limiting) as in `QualityAssessment`.
-
-        Internally metal-major (n_metals, n): "every metal passes" is then an element-wise AND of a few
-        rows, much faster than reducing over the short axis of an (n, 5) array."""
+        """Classify draws of shape (n, n_metals) in mg/kg dw; returns water, land, allowed, limiting."""
         metals = tuple(metals)
         lim = {k: v[:, None] for k, v in self._columns(metals).items()}           # (n_metals, 1)
         meas = np.ascontiguousarray(np.asarray(measured, float).T)
@@ -215,9 +190,7 @@ class QualityAssessor:
 
     @staticmethod
     def _salt(measured, std, lim):
-        """Rbk B tabel 3c, tabelnoot 2: every substance at or below kolom 4 (measured concentrations), except
-        that at most two non-priority substances may go up to 1.5x kolom 4; and nothing above kolom 5.
-        Arrays are metal-major (n_metals, n)."""
+        """Rbk B tabel 3c, tabelnoot 2, on metal-major arrays of shape (n_metals, n)."""
         nonprio = ~lim["krw_priority"]
         base = lim["spread_salt"]
         over = measured > base
@@ -228,7 +201,7 @@ class QualityAssessor:
 
 
 def _n_exceeded(std: np.ndarray, lim: dict[str, np.ndarray], bounds: tuple[str, ...]) -> np.ndarray:
-    """Per draw: how many of the (increasing) class limits the worst metal exceeds. `std`: (n_metals, n)."""
+    """Per draw, the number of increasing class limits that the worst metal exceeds."""
     out = np.zeros(std.shape[1], dtype=np.int64)
     for c in bounds:
         out += np.logical_or.reduce(std > lim[c], axis=0)

@@ -1,7 +1,4 @@
-"""Draw the representation-model diagram for the report (docs/report/representation_model.png / .pdf).
-
-Columns are abstraction levels, from raw sensor messages (left) to decisions (right).
-Solid arrows: derived from / updates. Dashed: checked against (validation, not an input).
+"""Draws the representation-model diagram for the report.
 
 Usage: python docs/report/make_representation_diagram.py
 """

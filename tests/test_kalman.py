@@ -107,7 +107,7 @@ def test_outlier_is_limited(fitted):
 
 
 def test_gross_error_is_ignored(fitted):
-    """A result >10x the normal value (like Cu 1470 at Lobith, 2020) does not move the estimate at all."""
+    """A result more than 10x the normal value does not move the estimate."""
     f = {"q_mean_7d": 1500}
     t1 = CUT + timedelta(days=40)
     prior = fitted.predict("lobith", t1, f)

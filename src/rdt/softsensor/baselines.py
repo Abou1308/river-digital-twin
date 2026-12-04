@@ -1,9 +1,4 @@
-"""Reference models that the Kalman soft sensor has to beat.
-
-PersistenceSoftSensor   prediction = last lab value known at the time
-RidgeLogSoftSensor      ridge regression of ln(metal) on sensor inputs + ln(last known lab value) + its
-                        age; the best simple model in analysis/03_model_comparison.py
-"""
+"""Reference models that the Kalman soft sensor is compared against."""
 
 from __future__ import annotations
 
@@ -47,10 +42,7 @@ class _LastKnownMixin(SoftSensor):
 
 
 class PersistenceSoftSensor(_LastKnownMixin):
-    """Prediction = last known lab value; uncertainty = spread of sample-to-sample log changes in training.
-
-    Ignores sensor inputs. Uncertainty does not grow with time since the last sample.
-    """
+    """Predicts the last known lab value, with the spread of training log changes as uncertainty."""
 
     name = "persistence"
 
@@ -72,9 +64,7 @@ class PersistenceSoftSensor(_LastKnownMixin):
 
 
 class RidgeLogSoftSensor(_LastKnownMixin):
-    """Per station and metal: ridge of ln(metal) on transformed sensor inputs, ln(last known lab value)
-    and that value's age in days. The lab turnaround `lab_delay_d` must be set, because it decides
-    which lab value counts as "last known" in training."""
+    """Per station and metal ridge regression of ln(metal) on sensor inputs and the last known lab value."""
 
     name = "ridge_log"
 

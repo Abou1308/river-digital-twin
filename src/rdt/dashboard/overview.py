@@ -1,6 +1,4 @@
-"""Overview card at the top of the dashboard: a map of the stations, headline tiles and a per-metal
-"how close to the limit" meter. Everything is for the viewed day (the caller passes data cut at the end
-of that day). Figures are plain dicts, like those in charts.py."""
+"""Overview card: station map, headline tiles and a per-metal limit meter for the viewed day."""
 
 from __future__ import annotations
 
@@ -18,7 +16,7 @@ SHORT_CLASS = dict(zip(WATER_CLASSES, ("clean", "slightly", "moderately", "heavi
 
 
 def display_class_name(cls: str) -> str:
-    """Class name as shown in tiles and on the map: 'slightly contaminated' -> 'Slightly Contaminated'."""
+    """Class name as shown in tiles and on the map, e.g. 'Slightly Contaminated'."""
     return cls.replace("/", " / ").title()
 
 
@@ -47,14 +45,14 @@ BRANCH_KM = 1.0             # a river that starts this close to a point of anoth
 
 
 def distance_km(a: tuple[float, float], b: tuple[float, float]) -> float:
-    """Approximate distance in km between two (lat, lon) points (fine at this scale)."""
+    """Approximate distance in km between two (lat, lon) points."""
     dy = (a[0] - b[0]) * 111.2
     dx = (a[1] - b[1]) * 111.2 * math.cos(math.radians((a[0] + b[0]) / 2))
     return math.hypot(dx, dy)
 
 
 def _dense_course(course: list[tuple[float, float]]) -> list[tuple[float, float]]:
-    """A river course (upstream to downstream) with points filled in about 1 km apart."""
+    """A river course with points filled in about 1 km apart."""
     dense: list[tuple[float, float]] = []
     for start, end in zip(course, course[1:]):
         steps = max(1, int(distance_km(start, end)))
@@ -67,10 +65,7 @@ def _dense_course(course: list[tuple[float, float]]) -> list[tuple[float, float]
 
 
 def river_downstream(river: str, lat: float, lon: float, km: float = STRETCH_KM) -> list[list[tuple[float, float]]]:
-    """The river from the point nearest to (lat, lon) to `km` further downstream, measured along the river.
-    Where another river branches off (the Rhine into the Waal and Nederrijn, the IJssel from the
-    Nederrijn), the stretch continues into every branch. Returns one list of (lat, lon) per piece; empty if
-    the river is not drawn or does not pass within `km` of the point."""
+    """The river from the point nearest to (lat, lon) to `km` further downstream, as lists of (lat, lon)."""
     dense = _dense_course(RIVERS.get(river, []))
     if not dense:
         return []
@@ -102,8 +97,7 @@ def _walk_downstream(dense: list[tuple[float, float]], start: int, km_left: floa
 
 
 def map_colour(q: QualityAssessment | None, view: str) -> tuple[str, str]:
-    """Colour of a station's river stretch and a short hover text, for a view of the "Colour the map by" dropdown:
-    'water' / 'land' (most likely class) or a use-case id (chance it is allowed)."""
+    """Colour and hover text of a station's river stretch for the selected map view."""
     if q is None:
         return GREY, "no estimate yet"
     if view in ("water", "land"):
@@ -120,7 +114,7 @@ def map_colour(q: QualityAssessment | None, view: str) -> tuple[str, str]:
 
 
 def map_legend(view: str) -> tuple[str, list[tuple[str, str]]]:
-    """(what the colour means, [(label, colour)]) for the note on the map."""
+    """Return (what the colour means, [(label, colour)]) for the map note."""
     if view == "water":
         return "most likely water-bed class", [(display_class_name(c), WATER_CLASS_COLOURS[c]) for c in WATER_CLASSES]
     if view == "land":
@@ -133,12 +127,7 @@ def map_legend(view: str) -> tuple[str, list[tuple[str, str]]]:
 
 def station_map(stations: list[Station], latest: dict[str, QualityAssessment | None], selected: str | None,
                 view: str = "water") -> dict:
-    """Stations on a map of the Netherlands with its rivers (Plotly's built-in Natural Earth map: drawn as
-    SVG, no internet and no WebGL needed, and it redraws reliably during fast replay; a street-map version
-    stopped updating after many quick steps). Downstream of each modelled station a stretch of its river is
-    coloured by `map_colour` for `view` (grey: no estimate yet); the station itself is a white dot, the
-    selected one bigger with a thick outline. Stretch and dot carry the station id in `customdata` (click
-    to select). Other stations (no twin there yet) are small grey dots."""
+    """Map of the stations and rivers, with the river stretch below each modelled station coloured."""
     modelled = [s for s in stations if s.id in latest]
     others = [s for s in stations if s.id not in latest]
     data = [{"type": "scattergeo", "lat": [p[0] for p in course], "lon": [p[1] for p in course], "mode": "lines",
@@ -221,8 +210,7 @@ WATER_USE_TEXT = {
 
 
 def class_tone(class_index: int) -> str:
-    """Tile colour for a class, by its place in the class list (best first): the best class is good, the
-    next two are a warning, anything worse is bad."""
+    """Tile colour for a class, by its place in the class list (best first)."""
     if class_index == 0:
         return "good"
     if class_index <= 2:
@@ -231,7 +219,7 @@ def class_tone(class_index: int) -> str:
 
 
 def class_tile(q: QualityAssessment | None, kind: str = "water") -> Tile:
-    """Headline tile with the most likely class. `kind`: "water" (water-bed class) or "land"."""
+    """Headline tile with the most likely class; `kind` is "water" or "land"."""
     if kind == "water":
         label, classes, use_text = "Water-bed class", WATER_CLASSES, WATER_USE_TEXT
         probabilities = q.water_class if q is not None else {}
@@ -262,9 +250,7 @@ def lab_tile(days_since: int | None, advised: bool | None) -> Tile:
 # --- limit meter ----------------------------------------------------------------------------------
 
 def meter_position(c: float, limits: list[float]) -> float:
-    """Position on the meter: each water-bed class gets one equal-width zone (0-1 clean, 1-2 slightly,
-    2-3 moderately, 3-4 heavily contaminated). Inside the clean zone the scale is linear from 0; between two
-    limits it is logarithmic; above the last limit a doubling fills the heavily zone (capped at 4)."""
+    """Position on the meter, with one equal-width zone per water-bed class (0 to 4)."""
     l1, l2, l3 = limits
     if c <= l1:
         return max(c, 0) / l1
@@ -277,11 +263,7 @@ def meter_position(c: float, limits: list[float]) -> float:
 
 def limit_meter(estimates: dict[str, tuple[float, float, float]], limits: dict[str, list[float]],
                 unit: str = "mg/kg") -> dict:
-    """One row per metal: the twin's median (dot) and 90% range (line) on the viewed day, against the
-    water-bed class zones. Every metal has its own limits (written under its row at the zone borders);
-    each row is stretched so that its limits line up with the zones. The metal furthest right decides the
-    class and is marked with a star. `estimates`: metal -> (median, lower, upper); `limits`: metal -> the
-    three class limits as measured concentrations (clean | slightly | moderately | heavily)."""
+    """One row per metal: median and 90% range against the water-bed class zones."""
     metals = [m for m in estimates if m in limits and all(v > 0 for v in limits[m])
               and limits[m] == sorted(limits[m])]
     rows = list(reversed(metals))                         # first metal at the top

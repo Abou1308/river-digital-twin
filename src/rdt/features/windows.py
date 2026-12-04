@@ -1,17 +1,4 @@
-"""Sensor-window inputs for the soft sensor, computed the same way offline (training) and live (twin).
-
-The soft sensor estimates metal levels; turbidity, discharge and SPM concentration are only its
-*inputs*. We compute just the few inputs the model uses (config `softsensor.features`), from raw
-readings, because
-  * training uses cleaned readings, while model_table.csv was built from all readings (flags included);
-  * the live twin receives readings over the broker and must compute exactly what training saw.
-
-Definitions (verified against model_table.csv, see tests/test_features.py):
-  <sensor>_<stat>_<window>   readings with time in [t - window, t); stat = mean | max;
-                             window = 24h | 3d | 7d | 30d
-  doy_sin, doy_cos           sin/cos(2*pi*day_of_year/365.25) of t
-Sensor prefixes: turb = turbidity, q = discharge, spm = spm_daily (24-h composite SPM).
-"""
+"""Sensor-window inputs for the soft sensor, computed identically offline and live."""
 
 from __future__ import annotations
 
@@ -79,7 +66,7 @@ def compute_features(
 
 
 def features_table(readings: pd.DataFrame, station: str, times: Iterable, names: Sequence[str]) -> pd.DataFrame:
-    """Offline: features for one station at many times, from long-format readings (already cleaned)."""
+    """Features for one station at many times, from cleaned long-format readings."""
     series = {}
     for kind in PREFIX_TO_SENSOR.values():
         r = readings[readings["sensor_id"] == f"{station}_{kind}"].sort_values("time_utc")
@@ -97,10 +84,7 @@ class FeatureBuilder(Protocol):
 
 
 class LiveFeatureBuilder:
-    """Keeps the incoming sensor readings per station and computes features on request.
-
-    Only the automatic arrival rules (`passes_arrival_rules`) are applied: no later QC is available live.
-    """
+    """Keeps incoming readings per station and computes features on request."""
 
     def __init__(self, names: Sequence[str]) -> None:
         self.names = tuple(names)
@@ -122,8 +106,7 @@ class LiveFeatureBuilder:
             values.append(msg.value)
 
     def preload(self, readings: pd.DataFrame) -> None:
-        """Warm start from past readings (long format, any order), e.g. the week before the replay starts,
-        so that 7-day windows are complete from the first message on. Same rules as `observe`."""
+        """Warm start from past readings so that 7-day windows are complete from the first message."""
         for sid, t, v in readings.sort_values("time_utc")[["sensor_id", "time_utc", "value"]].itertuples(
                 index=False, name=None):
             station, kind = str(sid).split("_", 1)

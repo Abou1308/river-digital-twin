@@ -1,4 +1,4 @@
-"""Typed configuration loaded from YAML (see config/default.yaml)."""
+"""Typed configuration loaded from YAML."""
 
 from __future__ import annotations
 
@@ -56,7 +56,7 @@ class SoftSensorConfig:
 
 @dataclass(frozen=True)
 class QualityConfig:
-    """Quality classes and dredging use cases (rdt/quality, docs/DREDGING_THRESHOLDS.md)."""
+    """Quality classes and dredging use cases."""
     corg_to_om: float = 1.97            # organic matter = factor x organic carbon (assumption, see docs)
     property_window: int = 5            # lutum / OM used = median of the last N lab results per station
     n_draws: int = 4000                 # Monte Carlo draws per assessment
@@ -66,7 +66,7 @@ class QualityConfig:
 
 @dataclass(frozen=True)
 class MonitoringConfig:
-    """Drift detection on incoming lab results (rdt/monitoring)."""
+    """Drift detection on incoming lab results."""
     drift: str = "cusum"                # cusum (small persistent bias) | interval_exceedance (3 large misses)
     cusum_delta: float = 0.5            # bias ignored per result, in standard deviations
     cusum_threshold: float = 5.0        # accumulated bias that raises an alarm, in standard deviations
@@ -79,7 +79,7 @@ class MonitoringConfig:
 
 @dataclass(frozen=True)
 class SamplingConfig:
-    """Lab-sampling advice (rdt/sampling, analysis/07_sampling_policy.py; values chosen on 2018-2020)."""
+    """Lab-sampling advice."""
     confidence: float = 0.7             # advise a sample when the most likely water-bed class is below this
     max_gap_d: float = 28               # ... or when the last lab sample is this many days old
 

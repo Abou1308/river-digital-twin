@@ -1,25 +1,6 @@
-"""Does the river's state (rising / falling water, time since the last flood) improve the Kalman soft sensor?
+"""Tests whether river-state inputs (rising water, time since flood) improve the Kalman soft sensor.
 
-Same split and scoring as analysis/05 (the 2021-2024 test period is not touched):
-    fit on        training lab samples before 2018-01-01
-    validate on   training lab samples 2018-2020, lab results known after `lab_delay_d` days
-
-New inputs, all derived from the station's own discharge sensor (no new data source, see docs/DATA_SOURCES.md):
-    q_trend        mean discharge of the last 24 h / mean of the 24 h before that  (> 1: water rising)
-                   Not covered by the base inputs: those only see the last 24 h and 7 d, not the day before.
-    q_rising       2 if q_trend > 1.05 (rising more than 5% per day), else 1      (a yes/no switch)
-    since_flood    days since discharge last exceeded the station's flood level, + 1 (capped at 366)
-                   flood level = 90th percentile of discharge in the fit period (< 2018), per station
-The model takes ln of every input: ln(q_trend) = trend, ln(q_rising) = 0 / 0.69, ln(since_flood) = ln(days + 1).
-
-Physical idea: on the rising side of a flood the river first washes out fine, more polluted sediment
-(hysteresis); after a long calm period polluted sediment that settled on the bed is stirred up again.
-
-Besides the average errors, each input set is compared with base *sample by sample* (same lab results):
-the difference in |log error| with a bootstrap 95% interval (resampling whole lab samples). If that interval
-contains 0, the difference is within noise.
-
-Usage: python analysis/08_river_state.py [config.yaml]  -> analysis/results/08_river_state.txt
+Same split as analysis/05; output goes to analysis/results/08_river_state.txt.
 """
 import sys
 import warnings

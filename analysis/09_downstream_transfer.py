@@ -1,26 +1,6 @@
-"""Can the upstream soft sensor estimate metals where the dredging happens, downstream?
+"""Tests whether the upstream soft sensor can estimate downstream metals at Kampen and Keizersveer.
 
-    Lobith (Rhine)   --> Kampen (IJssel)            about 125 km
-    Eijsden (Maas)   --> Keizersveer (Bergsche Maas) about 230 km
-
-Keizersveer and Kampen have no sensors, only a lab sample about every 3 months. For each of those lab samples
-we compare ways to guess the result (all on the log scale, scored as in analysis/05):
-
-    previous        the previous downstream lab result (what you know without the twin)
-    average         mean of the downstream lab results before 2018
-    upstream lag L  upstream soft-sensor estimate L days earlier + a fixed upstream->downstream offset
-    upstream 30d    mean of the daily upstream estimates over the 30 days before the sample (+ offset):
-                    sediment collected downstream is a mix of what passed over weeks, not one moment
-
-The upstream estimates are causal: the Kalman soft sensor fitted on upstream samples before 2015, then run
-day by day from 2015, each day using only lab results already returned (14-day delay). The offset
-(downstream minus upstream, per metal) is learned on downstream samples of 2015-2017, where the upstream
-estimates are causal too. (A first version fitted the soft sensor up to 2018 and learned the offset on
-2012-2017 estimates that were not causal and ran ~1.5x too high for Cu; the offset then was wrong.)
-Scores are for 2018-2020 (the 2021+ test period is not touched). Few downstream samples exist, so
-intervals are wide.
-
-Usage: python analysis/09_downstream_transfer.py [config.yaml] -> analysis/results/09_downstream_transfer.txt
+Scored on 2018-2020; output goes to analysis/results/09_downstream_transfer.txt.
 """
 import sys
 import warnings

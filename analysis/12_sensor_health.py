@@ -1,10 +1,6 @@
-"""Sensor-health alerts on the real replay period: how many, and which.
+"""Replays the 2021-2024 readings through the sensor-health monitor and lists the alerts.
 
-Streams the 2021-2024 discharge / turbidity / daily-SPM readings (as delivered, no cleaning) through
-SensorHealthMonitor in time order, with the clock advancing on every reading, exactly as in the twin.
-Checks that the alerts are few enough to be read, and lists them.
-
-Usage: python analysis/12_sensor_health.py [config.yaml] -> analysis/results/12_sensor_health.txt
+Output goes to analysis/results/12_sensor_health.txt.
 """
 import sys
 from collections import Counter

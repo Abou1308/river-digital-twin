@@ -1,12 +1,4 @@
-"""Data prepared for the charts, kept between redraws, and cut at the day the viewer shows.
-
-The dashboard redraws every second in the same process as the replay. Recomputing years of history on
-every redraw slowed the replay down, so these caches only process what is new since the last call
-(estimates, assessments and readings are append-only).
-
-Dash answers requests in parallel threads, so every cache holds a lock: without it two overlapping
-redraws would both append the same new items.
-"""
+"""Data prepared for the charts, kept between redraws and cut at the viewed day."""
 
 from __future__ import annotations
 
@@ -27,8 +19,7 @@ from rdt.softsensor.estimate import MetalEstimate
 # --- soft-sensor estimates -------------------------------------------------------------------------
 
 class EstimateRow(NamedTuple):
-    """One estimate of one metal. `time` is an ISO string: formatted once here, because Dash serialises
-    strings much faster than datetimes, every second."""
+    """One estimate of one metal, with `time` as an ISO string."""
 
     time: str
     median: float
@@ -37,7 +28,7 @@ class EstimateRow(NamedTuple):
 
 
 class EstimateSeries:
-    """Per estimate stream and metal: the median and interval of every estimate, computed once each."""
+    """Median and interval of every estimate per stream and metal, computed once each."""
 
     def __init__(self, level: float = 0.9) -> None:
         self.level = level
@@ -46,7 +37,7 @@ class EstimateSeries:
         self._rows: dict[str, dict[str, list[EstimateRow]]] = {}      # stream -> metal -> rows
 
     def get(self, stream: str, estimates: list[MetalEstimate], metal: str) -> list[EstimateRow]:
-        """Rows for `metal`, oldest first. `stream` names the estimate list (e.g. "twin/eijsden")."""
+        """Rows for `metal`, oldest first."""
         with self._lock:
             self._add_new(stream, estimates)
             return list(self._rows[stream].get(metal, []))
@@ -78,7 +69,7 @@ class QualitySeries:
         self._columns: dict[str, dict[str, list]] = {}
 
     def get(self, station: str, assessments: list[QualityAssessment]) -> dict[str, list]:
-        """Columns {"t": [ISO times], "water:<class>": [p], "land:<class>": [p], "<use case id>": [p]}."""
+        """Columns of ISO times and class and use-case probabilities."""
         with self._lock:
             self._add_new(station, assessments)
             return {name: list(values) for name, values in self._columns[station].items()}
@@ -121,9 +112,7 @@ def keep_every_value(value: float) -> bool:
 
 
 class DailyStats:
-    """Per sensor: a `DayBin` per day. Each call re-reads only the readings from the start of the last
-    (possibly still incomplete) day onward, so the cost stays small however long the history is.
-    Readings that arrive later for an already completed day are ignored."""
+    """Per sensor: a `DayBin` per day."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
@@ -132,8 +121,7 @@ class DailyStats:
 
     def get(self, sensor_id: str, fetch: Callable[[datetime | None], list[SensorMessage]],
             keep: Callable[[float], bool] = keep_every_value) -> dict[date, DayBin]:
-        """`fetch(since)` returns the readings with time >= since (all of them if None); `keep` filters
-        values (e.g. the twin's arrival rules)."""
+        """Fetch new readings with time >= since (all if None) and keep those accepted by `keep`."""
         with self._lock:
             self._add_new(sensor_id, fetch, keep)
             return dict(self._bins[sensor_id])
@@ -157,9 +145,7 @@ class DailyStats:
 
 
 def window_series(bins: dict[date, DayBin], stat: str, days: int) -> tuple[list[str], list[float]]:
-    """Trailing `days`-day mean or max from daily bins, at day resolution, plotted at the end of each
-    window (midnight after the last day): the value the soft sensor would see at that moment.
-    Same definition as the model inputs (rdt/features/windows.py), rounded to whole days."""
+    """Trailing mean or max over `days` days from daily bins, plotted at the end of each window."""
     if not bins:
         return [], []
     sorted_days = sorted(bins)
@@ -182,7 +168,7 @@ def window_series(bins: dict[date, DayBin], stat: str, days: int) -> tuple[list[
 # --- day viewer: every panel shows what the twin knew at the end of the viewed day ----------------------
 
 def day_cutoff(start: datetime, day: int) -> datetime:
-    """End of replay day `day` (0 = the first day). Panels show only what was known before this moment."""
+    """End of replay day `day`, where 0 is the first day."""
     first_midnight = datetime.combine(start.date(), time(), tzinfo=start.tzinfo)
     return first_midnight + timedelta(days=day + 1)
 

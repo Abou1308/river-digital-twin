@@ -1,16 +1,6 @@
-"""How strongly should the soft sensor link the lab errors of the five metals?
+"""Tests different caps on the noise correlation between metals in the soft sensor.
 
-All five metals come from the same lab sample. When the sample holds more fine mud, all of them come out
-higher than expected by about the same percentage, so the model learns that the metals' surprises move
-together (noise correlation, fitted ~0.9 or more). Trusted that strongly, it over-reads differences between
-metals: at Lobith in spring 2020 one high copper result (126) next to a low nickel result pushed the copper
-estimate to ~155, and normal copper results (~53) for two months were explained away as "a clean sample".
-
-Here the correlation is capped at different strengths (KalmanSoftSensor noise_corr_cap; None = as fitted)
-and scored on the analysis/05 split: fit before 2018, validate 2018-2020 with a 14-day lab delay.
-Plus a sample-by-sample comparison with the current model and the Lobith copper estimates of spring 2020.
-
-Usage: python analysis/10_metal_link.py [config.yaml] -> analysis/results/10_metal_link.txt
+Same split as analysis/05; output goes to analysis/results/10_metal_link.txt.
 """
 import sys
 import warnings

@@ -1,19 +1,4 @@
-"""The contract every soft sensor implements.
-
-Lifecycle inside the twin:
-    fit(training table, cutoff)              once, offline, on lab samples strictly before `cutoff`
-    predict(station, t, features, as_of)     estimate at time t from sensor inputs at t, using only lab
-                                             results that had arrived strictly before `as_of`
-                                             (default: every result assimilated so far)
-    assimilate(station, t, metal, value, censored, features, available_utc)
-                                             a lab result for a sample taken at t arrives at
-                                             `available_utc` (lab turnaround); `features` are the
-                                             sensor inputs at the sample time t
-    assimilate_property(...)                 latest lutum / organic carbon (soil-type correction)
-
-Training table: one row per lab sample with columns sample_time_utc, station, the metals (mg/kg dw,
-NaN if missing) and the feature columns (see `softsensor.tables.build_table`).
-"""
+"""Interface that every soft sensor implements."""
 
 from __future__ import annotations
 
@@ -29,7 +14,7 @@ from rdt.softsensor.estimate import MetalEstimate
 
 
 class NotReadyError(RuntimeError):
-    """Raised by `predict` when the model cannot produce an estimate yet (not fitted / no state)."""
+    """Raised by `predict` when the model cannot produce an estimate yet."""
 
 
 def check_no_leakage(table: pd.DataFrame, cutoff: pd.Timestamp, time_col: str = "sample_time_utc") -> None:
@@ -50,8 +35,7 @@ class LabObservation:
 
 
 class FeatureTransform:
-    """Sensor inputs -> model matrix: ln of sensor statistics (dilution acts multiplicatively), season
-    terms as they are; missing values replaced by the training median; standardised on training."""
+    """Turns sensor inputs into a standardised model matrix, using the log of sensor statistics."""
 
     def __init__(self, names: Sequence[str]) -> None:
         self.names = tuple(names)
@@ -94,7 +78,7 @@ class SoftSensor(ABC):
 
     @abstractmethod
     def fit(self, train: pd.DataFrame, cutoff: pd.Timestamp) -> None:
-        """Fit on training-table rows. Implementations must call `check_no_leakage(train, cutoff)`."""
+        """Fit on training-table rows; implementations must call `check_no_leakage`."""
 
     @abstractmethod
     def predict(

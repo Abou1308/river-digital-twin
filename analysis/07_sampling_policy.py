@@ -1,26 +1,6 @@
-"""Can the twin decide when a lab sample is needed? (rdt.sampling.UncertaintyPolicy)
+"""Tests whether an uncertainty-based sampling policy keeps class accuracy with fewer lab samples.
 
-Question: if lab samples were only taken when the twin asks for one, would it still know the sediment's
-water-bed quality class (Rbk 2022 tabel 2) as well as with the fixed schedule, using fewer samples?
-
-Method: replay history at the real sample times. At each sample time the twin first predicts the class (using
-only lab results that had arrived: `lab_delay_d` after sampling), then the policy decides whether that sample
-is "taken". Only taken samples are revealed to the twin (metals and lutum / organic carbon). Every lab result,
-taken or not, is the answer key: the true class is computed from the lab's own metals, lutum and organic carbon.
-Only skipping can be tested (the data has no samples at other moments), so this measures savings.
-
-Policies:
-  all        every sample is taken (the current schedule)
-  rule c     UncertaintyPolicy: sample if the most likely class has probability < c, or 28 days have passed
-  regular    the same number of samples as the rule, evenly spread (is the rule smarter than plain thinning?)
-
-No peeking: the confidence setting c is chosen on VALIDATION (twin fitted on 2012-2017, replay 2018-2020)
-with a rule fixed before running: the fewest samples whose accuracy is at most 2 percentage points below
-"all" (pooled over both stations). Only that c is then run on TEST (fitted on 2012-2020, replay 2021-2024).
-
-Uncertainty of accuracy differences: paired moving-block bootstrap (blocks of ~2 months of samples).
-
-Usage: python analysis/07_sampling_policy.py [config.yaml]
+The threshold is chosen on validation (2018-2020) and run once on test (2021-2024).
 """
 import copy
 import sys
@@ -74,7 +54,7 @@ def water_class(values, lutum, corg):
 
 
 def replay(fitted, fit_tab, rep_tab, decide):
-    """decide(station, i, t, assessment) -> bool. Returns one row per replayed lab sample."""
+    """Return one row per replayed lab sample."""
     s = copy.deepcopy(fitted)
     rows = []
     for st, g in rep_tab.groupby("station"):
@@ -133,7 +113,7 @@ def summary(res):
 
 
 def boot_diff(a, b, rng):
-    """95% paired block-bootstrap interval of accuracy(a) - accuracy(b), pooled over stations, % points."""
+    """95% paired block-bootstrap interval of accuracy(a) - accuracy(b), in percentage points."""
     diffs = []
     per = {st: (a[a.station == st].correct.to_numpy(float) - b[b.station == st].correct.to_numpy(float))
            for st in STATIONS}

@@ -1,28 +1,6 @@
-"""Are the differences between baseline models real? Significance tests that respect autocorrelation.
+"""Compares baseline models with autocorrelation-robust significance tests.
 
-Setup: fit on training (2012-2020), predict every eval_primary sample (2021-2024).
-eval_secondary (2025) is not used. Run for several assumed lab turnaround times (delays), because
-the "last lab value" features depend on when a lab result becomes available.
-
-Models
-  median    training-period median (constant)
-  last      last lab value already known at prediction time
-  ridge_s   ridge on sensor features only
-  ridge_sl  ridge on sensor features + last known lab value + its age   <- reference model
-  gbm_sl    gradient boosting on the same inputs as ridge_sl
-
-Loss per sample: absolute error of the log concentration, |ln pred - ln actual| (≈ relative error,
-symmetric for over- and under-prediction). Medians of absolute % error are shown for readability.
-
-Tests of ridge_sl against each other model, on the per-sample loss difference d_t = L_other - L_ref
-(positive = reference model better):
-  DM   Diebold-Mariano test of mean(d) = 0 with Newey-West (HAC) variance and the Harvey-Leybourne-
-       Newbold small-sample correction. HAC variance accounts for errors of neighbouring samples
-       being correlated.
-  boot circular block bootstrap (blocks of ~2 months of samples) 95% interval for the difference in
-       median absolute % error. Blocks keep neighbouring samples together.
-
-Usage: python analysis/03_model_comparison.py data/dataset/model_table.csv
+Fit on training (2012-2020), predict eval_primary (2021-2024), for several lab delays.
 """
 import sys
 import warnings

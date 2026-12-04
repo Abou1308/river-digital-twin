@@ -1,4 +1,4 @@
-"""Wires all components together from a `Config`. Used by the CLI, notebooks and tests."""
+"""Wires all components together from a `Config`."""
 
 from __future__ import annotations
 
@@ -44,10 +44,7 @@ def make_drift_detector(cfg: MonitoringConfig) -> DriftDetector:
 
 
 def build_system(cfg: Config, speed: float | None | str = "config") -> System:
-    """Load data, fit the soft sensor on pre-replay data and connect replay -> broker -> twin -> store.
-
-    `speed="config"` uses cfg.replay.speed; pass None to replay as fast as possible.
-    """
+    """Fit the soft sensor on pre-replay data and connect replay, broker, twin and store."""
     broker = make_broker(cfg.broker)
     system = build_twin(cfg, broker)
     system.replayer = build_replayer(cfg, system.catalog, broker, speed)
@@ -55,7 +52,7 @@ def build_system(cfg: Config, speed: float | None | str = "config") -> System:
 
 
 def build_twin(cfg: Config, broker: Broker) -> System:
-    """Fit the soft sensor on pre-replay data and subscribe the twin to `broker` (no replayer)."""
+    """Fit the soft sensor on pre-replay data and subscribe the twin to `broker`."""
     catalog = sensor_catalog(load_sensors(cfg.data_dir))
     network = RiverNetwork.from_config(cfg, catalog)
 

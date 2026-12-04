@@ -1,9 +1,4 @@
-"""Publish/subscribe broker abstraction.
-
-Topics follow MQTT conventions (``rws/<station>/<quantity>``, taken from sensors.csv) so the
-in-memory broker used for development and tests can be swapped for a real MQTT broker without
-touching publishers or subscribers.
-"""
+"""Publish/subscribe broker abstraction with MQTT-style topics."""
 
 from __future__ import annotations
 
@@ -18,7 +13,7 @@ Handler = Callable[[str, SensorMessage], None]
 
 
 def topic_matches(pattern: str, topic: str) -> bool:
-    """MQTT-style matching: ``+`` matches one level, ``#`` (last) matches any remaining levels."""
+    """MQTT-style matching: `+` matches one level, `#` matches all remaining levels."""
     p_parts, t_parts = pattern.split("/"), topic.split("/")
     for i, p in enumerate(p_parts):
         if p == "#":
@@ -35,7 +30,7 @@ class Broker(Protocol):
 
 
 class InMemoryBroker:
-    """Synchronous, thread-safe broker: handlers run in the publisher's thread, in subscription order."""
+    """Synchronous, thread-safe broker; handlers run in the publisher's thread."""
 
     def __init__(self) -> None:
         self._subs: list[tuple[str, Handler]] = []
@@ -62,23 +57,9 @@ StatusHandler = Callable[[str], None]
 
 
 class MqttBroker:
-    """MQTT-backed broker (paho-mqtt, e.g. against a local Mosquitto), for running the replay and the twin as
-    separate processes.
+    """MQTT-backed broker for running the replay and the twin as separate processes.
 
-    Handlers run in paho's network thread, one message at a time in arrival order. An exception in a handler
-    is kept in `error` and re-raised, which stops the network thread; the process waiting on this broker
-    should call `raise_if_failed` so the error surfaces there.
-
-    Besides sensor messages it carries short text status messages on ``rdt/status/<name>`` (twin ready,
-    replay finished), which the in-memory broker does not need because publisher and twin share a process.
-    `owns_status`: a retained status this client sets; it is cleared on `close` and, through the MQTT last
-    will, also when the process dies, so a stale "ready" never outlives its twin.
-
-    `publish` blocks while `max_pending` messages are unacknowledged: MQTT message ids are 16 bit, so paho
-    refuses new messages once about 65,000 are outstanding, which a replay at full speed reaches.
-
-    `client` replaces the paho client (tests).
-    """
+    Publish blocks while `max_pending` messages are unacknowledged, because MQTT message ids are 16 bit."""
 
     def __init__(self, host: str = "localhost", port: int = 1883, client_id: str = "",
                  owns_status: str | None = None, connect_timeout_s: float = 10.0, max_pending: int = 10_000,
@@ -140,7 +121,7 @@ class MqttBroker:
             raise RuntimeError("An MQTT message handler failed") from self.error
 
     def close(self, timeout_s: float = 60.0) -> None:
-        """Wait until every published message is acknowledged by the broker, then disconnect."""
+        """Wait until every published message is acknowledged, then disconnect."""
         if self._owns_status:
             self._publish(STATUS_PREFIX + self._owns_status, "", retain=True)
         with self._acked:

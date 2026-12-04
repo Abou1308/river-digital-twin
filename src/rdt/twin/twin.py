@@ -26,25 +26,7 @@ _INPUT_KINDS = (SensorKind.TURBIDITY, SensorKind.DISCHARGE, SensorKind.SPM_DAILY
 
 
 class DigitalTwin:
-    """Subscribes to all sensor topics and keeps the `StateStore` up to date.
-
-    Per message:
-      1. record the reading and advance simulated time to the message's arrival time;
-      2. if it is a turbidity / discharge / SPM reading: pass it to the feature builder;
-      3. if it is a lab metal result at a modelled station (arriving after the lab turnaround, with
-         time_utc = sample time): compare it with what the twin predicted *for the sample time using
-         only results known at the sample time* (-> drift detector, stored comparison), then let the
-         soft sensor assimilate it at the sample time;
-      4. if it is a lab lutum / organic-carbon result: keep it (median of the last `property_window`
-         results is used for the soil-type correction of the quality class) and pass it to the soft sensor;
-      5. every `estimate_interval` of simulated time per station, produce a fresh estimate and, with a
-         `quality` assessor, the probabilities of each quality class / dredging use case (with an alert
-         when the most likely water-bed class changes, if `class_alerts`);
-      6. once all metals, lutum and organic carbon of a lab sample are in: compare the sample's water-bed
-         class with the probabilities predicted for its sample time (`class_evaluator`).
-    With `sensor_health`, every reading of discharge / turbidity / daily SPM is also checked, and sensors
-    that went silent, are stuck on one value or sent impossible values raise alerts.
-    """
+    """Subscribes to all sensor topics and keeps the `StateStore` up to date."""
 
     def __init__(
         self,
@@ -63,8 +45,7 @@ class DigitalTwin:
         class_evaluator: ClassEvaluator | None = None,
         sensor_health: SensorHealthMonitor | None = None,
     ) -> None:
-        """`reference`: a second soft sensor run alongside (same messages, same lab delays), only so
-        the dashboard can show how the twin compares with it live. It does not affect the twin."""
+        """`reference` is a second soft sensor run alongside for comparison; it does not affect the twin."""
         self.network = network
         self.catalog = catalog
         self.soft_sensor = soft_sensor
@@ -85,8 +66,7 @@ class DigitalTwin:
         self.sensor_health = sensor_health
 
     def preload_properties(self, station: str, prop: str, values: list[float]) -> None:
-        """Lab lutum / organic-carbon results from before the replay (oldest first), so the first quality
-        assessments use the sediment's own properties instead of standard soil. Past data: no leakage."""
+        """Lab lutum / organic-carbon results from before the replay (oldest first)."""
         for v in values:
             self._observe_property(station, prop, v)
 
@@ -173,7 +153,7 @@ class DigitalTwin:
             station, t, sample, prior, self._shown_quality(station, t), ref, known_utc=msg.arrival_utc))
 
     def _shown_quality(self, station: str, t: datetime) -> QualityAssessment | None:
-        """The latest quality assessment at or before `t`: what the twin was showing then."""
+        """The latest quality assessment at or before `t`."""
         return next((q for q in reversed(self.store.quality(station)) if q.time_utc <= t), None)
 
     def _maybe_estimate(self, station: str, t: datetime) -> None:

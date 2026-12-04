@@ -1,58 +1,4 @@
-"""Main soft sensor: dynamic regression in state-space form, run as a Kalman filter.
-
-Model, per station, in log space (m metals, k sensor inputs):
-
-    observation:  y_s = level_s + B x_s + v_s,          v_s ~ N(0, R)      (at lab samples only)
-    state:        level_t = level_s + w,                 w   ~ N(0, Q * (t - s) [days])
-
-    y_s   ln(metal concentrations) of the lab sample taken at time s (any subset of metals)
-    x_s   transformed sensor inputs at s (ln of window means of discharge / turbidity / SPM, season)
-    B     (m x k) dilution / season coefficients
-    level slowly varying level per metal (random walk): absorbs long-term change such as the Eijsden
-          Cd decline, which the training years do not show (analysis/02_trend_test.py)
-    Q     (m x m) level drift per day, full matrix: a Zn result also informs Cd and Pb
-    R     (m x m) sample-level variation not explained by level + B x (lab error + short-term variation)
-
-Fitting (training period only):
-  1. B from ridge regression of *changes* between consecutive lab results on changes in x. Differencing
-     removes the slowly varying level, so drift cannot bias B (regression with ARIMA(0,1,0) errors).
-  2. Q and R from the variogram of the residuals e = y - B x: for two samples d days apart,
-     Cov(e_j - e_i) = 2R + Q d. Pair covariances are binned by lag and a straight line is fitted per
-     metal pair (intercept -> R, slope -> Q). Robust (MAD-based) covariances limit the influence of
-     outliers. `diagnostics[station]` keeps the binned variogram so the linearity can be checked.
-  3. The filter is run through the training samples to get the state at the end of training.
-
-Live:
-  predict    -> level uncertainty grows with the time since the last result; mean = level + B x_t;
-                covariance = P + Q dt + R (the spread a new lab sample would show).
-  assimilate -> measurement update at the *sample* time. Lab results arrive late (turnaround) and can
-                arrive out of order, so results are kept sorted by sample time and the filter is
-                re-run from the affected sample (cheap: a few hundred samples per station).
-  as_of      -> predictions can be restricted to results that had arrived before a given moment:
-                that is what the twin could actually have known then (used for fair evaluation).
-Automatic robustness (applied identically in training and live):
-  - outliers: if a result is more than `outlier_k` predicted sd away, its noise variance is inflated
-    so that it sits at outlier_k sd (Huber-type update) instead of pulling the level fully.
-  - gross errors: a result more than `reject_factor` (10) times above or below the station's normal
-    value (median of its training results) is not used at all; its standardised innovation is still
-    returned, so it can be reported. Example: Cu 1470 mg/kg at Lobith on 2020-03-25, ~24x normal: a lab
-    or entry error, not the river. The test is against the normal value, not the current prediction:
-    a prediction-based test (tried first, "> 8 sd") locked the filter in after a high but real result
-    (Cu 126 on 2020-04-08) and then rejected the correct normal results that followed.
-  - metal link: the lab errors of the five metals are correlated (one sample with more fine mud raises all
-    of them), fitted at 0.4-0.97. Trusted that strongly, the filter over-reads one metal disagreeing with
-    the others and then explains correct results away. Optional cap `noise_corr_cap` (off by default):
-    0.6 was slightly better on 2018-2020 and fixed Lobith Cu a month sooner in spring 2020
-    (analysis/10_metal_link.py), but within noise on the 2021-2024 test (analysis/11_final_test.py), so not used.
-  - prediction intervals are widened per metal by a factor calibrated on training, so that the 90% range
-    covers 90% of training results.
-  - error shape: lab results miss by a lot more often than a normal distribution allows (heavy tails;
-    analysis/06_interval_shape_check.py). Per station, a Student-t is fitted to the training innovations
-    (after the widening) and its degrees of freedom are put on every estimate (`MetalEstimate.tail_df`),
-    so wide ranges and class probabilities near 0 / 100% are not overconfident. The 90% range is unchanged.
-  - censored results (value = detection limit): ignored if the prediction is already below the
-    limit, otherwise used with 4x noise variance. (Metals in this dataset are never censored.)
-"""
+"""Soft sensor as a Kalman filter: a random-walk level per metal plus a regression on sensor inputs."""
 
 from __future__ import annotations
 
@@ -241,8 +187,7 @@ class KalmanSoftSensor(SoftSensor):
     # ---------------------------------------------------------------------------- filter step
     def _update(self, p: _Params, s: _State, t: pd.Timestamp, obs: Mapping[str, tuple[float, bool]],
                 x: np.ndarray) -> tuple[_State, np.ndarray]:
-        """Time update to t, then measurement update with obs {metal: (value, censored)}.
-        Returns the new state and the standardised innovations (NaN for unobserved metals)."""
+        """Time update to t, then measurement update; returns the state and standardised innovations."""
         m = len(self.metals)
         dt = max(0.0, (t - s.t).total_seconds() / DAY_S)
         a, P = s.a, s.P + p.Q * dt

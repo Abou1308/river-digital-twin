@@ -1,9 +1,4 @@
-"""Validation: our sensor-input definitions reproduce model_table.csv (built independently).
-
-The metal estimates are the output; these inputs only matter in so far as they are computed the same
-way in training and live. model_table.csv was built from all readings (QC flags included), so the
-comparison uses uncleaned readings.
-"""
+"""Checks that the sensor-input definitions reproduce model_table.csv, using uncleaned readings."""
 
 from datetime import datetime, timezone
 

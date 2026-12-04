@@ -1,21 +1,6 @@
-"""Data cleaning: what is removed, and when.
+"""Data cleaning rules for the arrival stream and for training data.
 
-Two levels, following the rule "clean the training data, leave the test data as delivered":
-
-1. Arrival rules (`passes_arrival_rules`): automatic checks a live system can apply the moment a
-   reading arrives. Applied identically to training and to the live/test stream, otherwise the
-   model would see different inputs live than in training.
-     - value must be finite
-     - turbidity, discharge and SPM concentration must be > 0 (2,693 Eijsden turbidity values
-       of -1.7..0 and 11 negative Eijsden discharges in the dataset are physically impossible)
-
-2. Training-only rules (`clean_training_readings`): use Rijkswaterstaat validation flags that are
-   assigned after the fact and are therefore NOT available live. Applied to training data only.
-     - qc 50 (implausible) removed
-     - qc 20 / 25 (interpolated in time / space and time) removed: not real measurements
-   Kept: 00, 03 (larger spread than described), 90 (deviating but approved after validation) and the
-   undocumented codes 1001 / 1004 / 1031 (large share of discharge/turbidity; meaning unknown).
-"""
+Post-hoc validation flags are not available live, so they are only applied to training data."""
 
 from __future__ import annotations
 
@@ -48,6 +33,6 @@ def apply_arrival_rules(readings: pd.DataFrame) -> pd.DataFrame:
 
 
 def clean_training_readings(readings: pd.DataFrame) -> pd.DataFrame:
-    """Arrival rules + removal of readings with post-hoc validation flags (training data only)."""
+    """Arrival rules plus removal of readings with post-hoc validation flags (training data only)."""
     r = apply_arrival_rules(readings)
     return r[~r["qc"].astype("string").isin(TRAINING_DROP_QC).fillna(False).to_numpy()]

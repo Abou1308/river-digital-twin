@@ -1,17 +1,4 @@
-"""Policies that decide when to take a lab sample.
-
-The status quo is a fixed schedule (weekly at Eijsden, fortnightly at Lobith). `UncertaintyPolicy` lets the
-twin ask for a sample only when it is useful: when it cannot tell the sediment's water-bed quality class with
-enough confidence, or when too long has passed since the last sample (the slowly drifting level, e.g. the
-Eijsden Cd decline, is only followed through lab results).
-
-Evaluation (analysis/07_sampling_policy.py): replay history, but only *reveal* a lab result to the twin when
-the policy asked for that sample. Every lab result is still used as the answer key. The confidence setting is
-chosen on 2018-2020 (twin fitted on 2012-2017) and tested once on 2021-2024.
-
-Possible later step: a learned policy (reinforcement learning: state = estimate + hydrology, action = sample or
-not, reward = -classification error - cost per sample). It would have to beat `UncertaintyPolicy`.
-"""
+"""Policies that decide when to take a lab sample."""
 
 from __future__ import annotations
 
@@ -51,8 +38,7 @@ class FixedIntervalPolicy(SamplingPolicy):
 
 
 class UncertaintyPolicy(SamplingPolicy):
-    """Sample when the most likely quality class has probability below `confidence`, or when `max_gap` has
-    passed since the last sample. `kind`: "water" (water-bed class, Rbk tabel 2) or "land"."""
+    """Sample when the top class probability is below `confidence` or `max_gap` has passed."""
 
     def __init__(self, confidence: float = 0.8, max_gap: timedelta = timedelta(days=28), kind: str = "water") -> None:
         if not 0 < confidence <= 1:

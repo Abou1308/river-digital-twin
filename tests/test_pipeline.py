@@ -53,8 +53,7 @@ def test_replay_through_twin(cfg, catalog, train_table):
 
 
 def test_lab_turnaround(cfg, catalog, train_table):
-    """Lab results published 5 days after sampling: compared with the prediction for the sample time,
-    sim time follows the arrival, and the result is not used before it arrives."""
+    """Lab results arriving 5 days after sampling are not used before they arrive."""
     sensor = PersistenceSoftSensor(METALS)
     sensor.fit(train_table, START)
     store = InMemoryStateStore()

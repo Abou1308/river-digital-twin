@@ -1,9 +1,4 @@
-"""Live state of the twin, shared between the twin (writer) and the dashboard (reader).
-
-`StateStore` is the boundary between the two. The in-memory implementation works when everything
-runs in one process; a persistent implementation (e.g. SQLite / a time-series DB) can replace it
-once the twin and dashboard run as separate processes over MQTT.
-"""
+"""Live state of the twin, shared between the twin (writer) and the dashboard (reader)."""
 
 from __future__ import annotations
 
@@ -38,7 +33,7 @@ class Alert:
 
 @dataclass(frozen=True)
 class LabComparison:
-    """A lab result next to what the soft sensor predicted for that moment (before assimilating it)."""
+    """A lab result next to the soft sensor's prediction for that moment."""
 
     time_utc: datetime
     station: str
@@ -58,10 +53,7 @@ class LabComparison:
 
 @dataclass(frozen=True)
 class ClassComparison:
-    """A lab sample's water-bed class against the class probabilities predicted for its sample time
-    (rdt/monitoring/classes.py). `probabilities`: as the twin showed them (the lutum / organic matter it was
-    using then; None before the first quality assessment); `probabilities_own_properties`: with the sample's
-    own lutum / organic matter; `reference_probabilities`: the reference model, as `probabilities`."""
+    """A lab sample's water-bed class against the class probabilities predicted for its sample time."""
 
     time_utc: datetime
     station: str
@@ -146,8 +138,7 @@ class InMemoryStateStore:
             return self._sim_time
 
     def readings(self, sensor_id: str, since: datetime | None = None) -> list[SensorMessage]:
-        """All readings, or only those with time_utc >= since (read from the newest end, so cheap for
-        a recent window even with a long history)."""
+        """All readings, or only those with time_utc >= since."""
         with self._lock:
             q = self._readings.get(sensor_id, ())
             if since is None:

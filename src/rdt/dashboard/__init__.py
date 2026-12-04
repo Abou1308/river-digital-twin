@@ -1,4 +1,4 @@
-"""Dash dashboard: map of stations/reaches, metal time series with uncertainty, sensors and alerts."""
+"""Dash dashboard for the digital twin."""
 
 from rdt.dashboard.app import create_app
 

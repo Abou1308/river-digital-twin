@@ -1,20 +1,6 @@
-"""Is the twin honest at every range width, not only at 90%? (eval_primary 2021-2024)
+"""Checks the coverage of prediction intervals of several widths on eval_primary (2021-2024).
 
-Question: when the twin says "I'm p% sure the lab result will be in this range", is the lab result inside
-that range p% of the time? Checked at p = 50, 80, 90, 95, 99%: narrow ranges test the everyday misses,
-wide ranges the rare big misses, which decide class probabilities near 0 / 100% on the dashboard.
-
-Setup as in analysis/04: fitted on training (2012-2020); each prediction uses only the lab results that had
-arrived `delay` days after sampling, before the sample time.
-
-Two error shapes, both with the same 90% range:
-  normal   bell curve in log space (the twin before the heavy-tail change, `heavy_tails=False`)
-  t        Student-t in log space, tail weight fitted per station on training only (the twin now)
-Result when this was added (14 d delay, pooled): normal 52/79/87/92/96% inside, far-high misses
-(above the 99.5th percentile) 2.0% instead of 0.5%; with t the 95% and 99% ranges come close to target
-and the 50% range becomes a little too narrow.
-
-Usage: python analysis/06_interval_shape_check.py [config.yaml]
+Fit on training (2012-2020); compares normal and Student-t error shapes.
 """
 import sys
 import warnings

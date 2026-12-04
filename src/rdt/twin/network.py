@@ -1,8 +1,4 @@
-"""Representation model of the river network: stations, reaches and what is known about them.
-
-This is the static structure. The dynamic state (latest readings, estimates, alerts) lives in
-`rdt.twin.state`, so the dashboard can read it without depending on the twin's internals.
-"""
+"""Static representation model of the river network: stations and reaches."""
 
 from __future__ import annotations
 
@@ -28,14 +24,7 @@ class Station:
 
 @dataclass(frozen=True)
 class Reach:
-    """A river stretch between two stations.
-
-    Structure only: estimates are not propagated along a reach. analysis/09_downstream_transfer.py
-    tested the upstream soft-sensor estimate (lag 0-30 days + a fixed offset learned on 2015-17)
-    against the downstream lab samples of 2018-20 (Kampen, Keizersveer; ~4 per year): it was not
-    better than the long-term downstream average, and worse at Keizersveer for lags of 7-14 days.
-    Reaches stay so the network can be drawn and a future transport model validated.
-    """
+    """A river stretch between two stations; structure only, estimates are not propagated along it."""
 
     id: str
     river: str

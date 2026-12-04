@@ -63,8 +63,7 @@ def test_no_live_probabilities_before_the_first_assessment(evaluator):
 
 
 def test_twin_records_one_comparison_per_complete_sample(cfg, catalog, train_table):
-    """Two lab samples, only the first with lutum and organic carbon: one class comparison, at its sample
-    time, scored for the twin (live and own properties) and the reference."""
+    """Only the first of two lab samples has lutum and organic carbon, so one class comparison is recorded."""
     sensors = [PersistenceSoftSensor(METALS) for _ in range(2)]
     for s in sensors:
         s.fit(train_table, pd.Timestamp("2021-01-01", tz="UTC"))

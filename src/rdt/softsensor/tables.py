@@ -1,11 +1,4 @@
-"""Build the per-lab-sample tables the soft sensors are fitted and evaluated on.
-
-Lab targets (metal concentrations, sample times, station, period) come from model_table.csv; the
-sensor inputs are recomputed from readings.csv with `features_table`, so that
-  * training inputs come from cleaned readings (`clean_training_readings`), and
-  * test inputs come from readings as delivered, with only the automatic arrival rules -
-exactly what the live twin computes.
-"""
+"""Build the per-lab-sample tables that the soft sensors are fitted and evaluated on."""
 
 from __future__ import annotations
 
@@ -27,13 +20,7 @@ def build_table(
     features: Sequence[str],
     training: bool,
 ) -> pd.DataFrame:
-    """One row per lab sample: LAB_COLS + metals + features.
-
-    training=True  -> readings cleaned with training-only rules; lab values with flags in
-                      TRAINING_DROP_QC set to NaN.
-    training=False -> arrival rules only; lab values used as delivered.
-    `readings` must already be restricted to the right time range by the caller.
-    """
+    """One row per lab sample with lab columns, metals and features."""
     sensor_ids = [f"{st}_{k}" for st in model_table["station"].unique() for k in PREFIX_TO_SENSOR.values()]
     r = readings[readings["sensor_id"].isin(sensor_ids)]
     r = clean_training_readings(r) if training else apply_arrival_rules(r)

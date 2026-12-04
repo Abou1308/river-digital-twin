@@ -1,5 +1,4 @@
-"""Command-line entry point: ``rdt info``, ``rdt run`` (one process) and ``rdt twin`` / ``rdt replay``
-(separate processes over MQTT)."""
+"""Command-line entry point: info, run, twin and replay commands."""
 
 from __future__ import annotations
 
@@ -108,7 +107,7 @@ def _serve_dashboard(system, replay_finished, host: str) -> None:
 
 
 def _print_class_scores(comparisons) -> None:
-    """Water-bed class scores against the lab samples (rdt/monitoring/classes.py)."""
+    """Water-bed class scores against the lab samples."""
     from rdt.monitoring.classes import SCORED, score_class_comparisons
 
     labels = {"live": "twin", "own_properties": "twin with sample's own lutum/OM", "reference": "reference"}
