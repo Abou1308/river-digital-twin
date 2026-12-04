@@ -1,5 +1,5 @@
 """Live class evaluation: the water-bed class of each lab sample against the class probabilities the twin
-predicted for its sample time (from Nic's port-mvp branch, rewritten for `QualityAssessor`).
+predicted for its sample time.
 
 A lab sample arrives as separate messages (one per metal, lutum and organic carbon) with the same sample
 time. `ClassEvaluator.observe` collects them; once a sample is complete, the twin passes the prediction made

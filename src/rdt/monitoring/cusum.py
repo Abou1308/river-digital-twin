@@ -1,4 +1,4 @@
-"""CUSUM drift detector on incoming lab results (from Nic's port-mvp branch, originally the MVP).
+"""CUSUM drift detector on incoming lab results.
 
 Two-sided tabular CUSUM (Page) on the innovations of incoming lab results, kept per station and metal:
 

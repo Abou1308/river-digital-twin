@@ -23,4 +23,3 @@ course/
 
 # The full shared-drive dataset (~185 MB, incl. Divided/); the code uses the copy in data/dataset.
 data/raw/dataset/*
-.claude/worktrees/
