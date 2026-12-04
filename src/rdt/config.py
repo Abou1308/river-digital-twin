@@ -70,6 +70,7 @@ class MonitoringConfig:
     drift: str = "cusum"                # cusum (small persistent bias) | interval_exceedance (3 large misses)
     cusum_delta: float = 0.5            # bias ignored per result, in standard deviations
     cusum_threshold: float = 5.0        # accumulated bias that raises an alarm, in standard deviations
+    sensor_health: bool = True          # alert when a sensor goes silent, gets stuck or sends impossible values
 
     def __post_init__(self) -> None:
         if self.drift not in ("cusum", "interval_exceedance"):

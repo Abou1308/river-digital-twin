@@ -2,6 +2,7 @@
 
 from rdt.monitoring.cusum import CusumDetector
 from rdt.monitoring.drift import DriftDetector, IntervalExceedanceDetector
+from rdt.monitoring.sensor_health import SensorHealthMonitor
 from rdt.monitoring.evaluation import (
     block_bootstrap_median_diff,
     brier_score,
@@ -16,6 +17,7 @@ __all__ = [
     "CusumDetector",
     "DriftDetector",
     "IntervalExceedanceDetector",
+    "SensorHealthMonitor",
     "block_bootstrap_median_diff",
     "brier_score",
     "class_scores",

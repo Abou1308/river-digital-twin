@@ -13,7 +13,7 @@ from rdt.data import load_model_table, load_readings, load_sensors, sensor_catal
 from rdt.data.schema import SEDIMENT_PROPERTIES, SensorInfo, SensorKind
 from rdt.features import LiveFeatureBuilder, max_window
 from rdt.messaging import Broker, make_broker
-from rdt.monitoring import CusumDetector, DriftDetector, IntervalExceedanceDetector
+from rdt.monitoring import CusumDetector, DriftDetector, IntervalExceedanceDetector, SensorHealthMonitor
 from rdt.monitoring.classes import ClassEvaluator
 from rdt.quality import QualityAssessor
 from rdt.replay import Replayer, SimClock
@@ -100,6 +100,7 @@ def build_twin(cfg: Config, broker: Broker) -> System:
         class_alerts=qc.class_alerts,
         alert_min_prob=qc.alert_min_prob,
         class_evaluator=ClassEvaluator(sc.metals, quality),
+        sensor_health=SensorHealthMonitor() if cfg.monitoring.sensor_health else None,
     )
     # Lutum / organic carbon for the soil-type correction: the lab results already received before the
     # replay starts (sampled more than the lab turnaround earlier), so the first assessments use them.

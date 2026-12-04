@@ -65,6 +65,9 @@ monitoring:
   drift: cusum
   cusum_delta: 0.5            # bias ignored per result, in standard deviations
   cusum_threshold: 5.0        # accumulated bias that raises an alarm, in standard deviations
+  # Alert when a live sensor goes silent, is stuck on one value, or sends impossible values
+  # (thresholds in rdt/monitoring/sensor_health.py).
+  sensor_health: true
 
 quality:
   # The lab reports organic carbon; the regulation wants organic matter (loss on ignition, NEN 5754).

@@ -1,0 +1,41 @@
+488,784 readings from 6 sensors, 2021-01-01 to 2025-01-01
+
+=== 64 alerts in 4 years (1.3 per month)
+         sensor_invalid  sensor_ok  sensor_silent
+eijsden               2          7              7
+lobith                0         24             24
+
+=== All warnings (the 'back to normal' messages are left out)
+  2021-05-10 17:10  Eijsden turbidity sensor has sent nothing for 12 hours (last reading 10 May 05:07 UTC). Estimates that use it may be less reliable until it is back.
+  2021-07-14 08:10  Lobith turbidity sensor has sent nothing for 12 hours (last reading 13 Jul 20:00 UTC). Estimates that use it may be less reliable until it is back.
+  2021-07-17 11:10  Eijsden daily suspended sediment sensor has sent nothing for 3 days (last reading 14 Jul 11:00 UTC). Estimates that use it may be less reliable until it is back.
+  2021-07-21 11:10  Eijsden daily suspended sediment sensor has sent nothing for 3 days (last reading 18 Jul 11:00 UTC). Estimates that use it may be less reliable until it is back.
+  2022-08-03 05:10  Lobith turbidity sensor has sent nothing for 12 hours (last reading 02 Aug 17:00 UTC). Estimates that use it may be less reliable until it is back.
+  2022-08-10 19:10  Lobith turbidity sensor has sent nothing for 12 hours (last reading 10 Aug 07:00 UTC). Estimates that use it may be less reliable until it is back.
+  2022-10-16 11:10  Lobith turbidity sensor has sent nothing for 12 hours (last reading 15 Oct 23:00 UTC). Estimates that use it may be less reliable until it is back.
+  2022-12-20 00:10  Lobith turbidity sensor has sent nothing for 12 hours (last reading 19 Dec 12:00 UTC). Estimates that use it may be less reliable until it is back.
+  2023-01-07 03:10  Lobith turbidity sensor has sent nothing for 12 hours (last reading 06 Jan 15:00 UTC). Estimates that use it may be less reliable until it is back.
+  2023-01-19 05:10  Lobith turbidity sensor has sent nothing for 12 hours (last reading 18 Jan 17:00 UTC). Estimates that use it may be less reliable until it is back.
+  2023-02-05 04:10  Lobith turbidity sensor has sent nothing for 12 hours (last reading 04 Feb 16:00 UTC). Estimates that use it may be less reliable until it is back.
+  2023-02-07 02:10  Lobith turbidity sensor has sent nothing for 12 hours (last reading 06 Feb 14:00 UTC). Estimates that use it may be less reliable until it is back.
+  2023-02-08 03:10  Lobith turbidity sensor has sent nothing for 12 hours (last reading 07 Feb 15:00 UTC). Estimates that use it may be less reliable until it is back.
+  2023-02-20 23:10  Lobith turbidity sensor has sent nothing for 12 hours (last reading 20 Feb 11:00 UTC). Estimates that use it may be less reliable until it is back.
+  2023-03-18 03:10  Lobith turbidity sensor has sent nothing for 12 hours (last reading 17 Mar 15:00 UTC). Estimates that use it may be less reliable until it is back.
+  2023-03-21 14:10  Lobith turbidity sensor has sent nothing for 12 hours (last reading 21 Mar 02:00 UTC). Estimates that use it may be less reliable until it is back.
+  2023-03-31 06:10  Lobith turbidity sensor has sent nothing for 12 hours (last reading 30 Mar 18:00 UTC). Estimates that use it may be less reliable until it is back.
+  2023-04-04 04:10  Lobith turbidity sensor has sent nothing for 12 hours (last reading 03 Apr 16:00 UTC). Estimates that use it may be less reliable until it is back.
+  2023-04-04 19:10  Lobith turbidity sensor has sent nothing for 12 hours (last reading 04 Apr 07:00 UTC). Estimates that use it may be less reliable until it is back.
+  2023-04-06 07:10  Lobith turbidity sensor has sent nothing for 12 hours (last reading 05 Apr 19:00 UTC). Estimates that use it may be less reliable until it is back.
+  2023-04-07 02:10  Lobith turbidity sensor has sent nothing for 12 hours (last reading 06 Apr 14:00 UTC). Estimates that use it may be less reliable until it is back.
+  2023-04-07 19:10  Lobith turbidity sensor has sent nothing for 12 hours (last reading 07 Apr 07:00 UTC). Estimates that use it may be less reliable until it is back.
+  2023-04-15 03:10  Lobith turbidity sensor has sent nothing for 12 hours (last reading 14 Apr 15:00 UTC). Estimates that use it may be less reliable until it is back.
+  2023-06-06 14:00  Eijsden turbidity sensor gave an impossible value (0); it is ignored.
+  2023-06-07 14:00  Eijsden turbidity sensor gave an impossible value (-0.06); it is ignored (16 more since the last message).
+  2024-03-27 18:10  Lobith turbidity sensor has sent nothing for 12 hours (last reading 27 Mar 06:00 UTC). Estimates that use it may be less reliable until it is back.
+  2024-05-18 12:10  Eijsden turbidity sensor has sent nothing for 12 hours (last reading 18 May 00:00 UTC). Estimates that use it may be less reliable until it is back.
+  2024-05-20 10:10  Eijsden daily suspended sediment sensor has sent nothing for 3 days (last reading 17 May 10:00 UTC). Estimates that use it may be less reliable until it is back.
+  2024-06-30 19:10  Lobith turbidity sensor has sent nothing for 12 hours (last reading 30 Jun 07:00 UTC). Estimates that use it may be less reliable until it is back.
+  2024-09-01 17:10  Lobith turbidity sensor has sent nothing for 12 hours (last reading 01 Sep 05:00 UTC). Estimates that use it may be less reliable until it is back.
+  2024-10-18 19:10  Eijsden turbidity sensor has sent nothing for 12 hours (last reading 18 Oct 07:00 UTC). Estimates that use it may be less reliable until it is back.
+  2024-11-14 18:10  Eijsden turbidity sensor has sent nothing for 12 hours (last reading 14 Nov 06:00 UTC). Estimates that use it may be less reliable until it is back.
+  2024-11-27 18:10  Lobith turbidity sensor has sent nothing for 12 hours (last reading 27 Nov 06:00 UTC). Estimates that use it may be less reliable until it is back.

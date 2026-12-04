@@ -14,6 +14,7 @@ from rdt.messaging.broker import Broker
 from rdt.messaging.messages import SensorMessage
 from rdt.monitoring.classes import ClassEvaluator
 from rdt.monitoring.drift import DriftDetector
+from rdt.monitoring.sensor_health import SensorHealthMonitor
 from rdt.softsensor.base import NotReadyError, SoftSensor
 from rdt.softsensor.estimate import MetalEstimate
 from rdt.twin.network import RiverNetwork
@@ -41,6 +42,8 @@ class DigitalTwin:
          when the most likely water-bed class changes, if `class_alerts`);
       6. once all metals, lutum and organic carbon of a lab sample are in: compare the sample's water-bed
          class with the probabilities predicted for its sample time (`class_evaluator`).
+    With `sensor_health`, every reading of discharge / turbidity / daily SPM is also checked, and sensors
+    that went silent, are stuck on one value or sent impossible values raise alerts.
     """
 
     def __init__(
@@ -58,6 +61,7 @@ class DigitalTwin:
         class_alerts: bool = True,
         alert_min_prob: float = 0.6,
         class_evaluator: ClassEvaluator | None = None,
+        sensor_health: SensorHealthMonitor | None = None,
     ) -> None:
         """`reference`: a second soft sensor run alongside (same messages, same lab delays), only so
         the dashboard can show how the twin compares with it live. It does not affect the twin."""
@@ -78,6 +82,7 @@ class DigitalTwin:
         self._property_window = property_window
         self._alerted_class: dict[str, str] = {}
         self.class_evaluator = class_evaluator
+        self.sensor_health = sensor_health
 
     def preload_properties(self, station: str, prop: str, values: list[float]) -> None:
         """Lab lutum / organic-carbon results from before the replay (oldest first), so the first quality
@@ -105,6 +110,9 @@ class DigitalTwin:
         now = msg.arrival_utc
         self.store.record_reading(msg)
         self.store.set_sim_time(now)
+        if self.sensor_health is not None:
+            for alert in self.sensor_health.observe(info.station, info.kind.value, msg) + self.sensor_health.check(now):
+                self.store.record_alert(alert)
 
         if info.station not in self._modelled:
             return
