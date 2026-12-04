@@ -1,4 +1,4 @@
-"""Readers for the CSV files in data/raw/dataset/Full (see DATASET.md there).
+"""Readers for the dataset files in data/dataset (see DATASET.md there; readings are gzipped).
 
 All timestamps are returned as timezone-aware UTC. Nothing is resampled or filled here: cleaning
 decisions (QC flags, censored values) belong to the consumers, which keep the flags.
@@ -28,7 +28,7 @@ def load_readings(
     `start` is inclusive, `end` exclusive.
     """
     df = pd.read_csv(
-        Path(data_dir) / "readings.csv",
+        Path(data_dir) / "readings.csv.gz",
         dtype={"sensor_id": "category", "qc": "string", "rating": "string"},
     )
     df["time_utc"] = pd.to_datetime(df["time_utc"], utc=True)

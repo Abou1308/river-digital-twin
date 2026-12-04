@@ -21,8 +21,6 @@ venv/
 # Course material (not ours to publish)
 course/
 
-# Dataset (~185 MB, too large for git): shared separately, see README "Data".
-# Only the description file is tracked.
+# The full shared-drive dataset (~185 MB, incl. Divided/); the code uses the copy in data/dataset.
 data/raw/dataset/*
-!data/raw/dataset/DATASET.md
 .claude/worktrees/

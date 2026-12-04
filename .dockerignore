@@ -1,7 +1,7 @@
 .git
 .venv
 venv
-data
+data/raw
 analysis
 docs
 tests

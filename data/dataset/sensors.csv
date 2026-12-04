@@ -1,0 +1,41 @@
+sensor_id,station,river,quantity,unit,type,nominal_interval,topic,source_series,tier
+eijsden_turbidity,eijsden,Maas,turbidity,NTU,periodic,1h,rws/eijsden/turbidity,eijsden__OW__TROEBHD__NVT__NVT__NTU__GEM__NVT__-__NVT__NVT,core
+eijsden_discharge,eijsden,Maas,discharge,m3/s,periodic,10min,rws/eijsden/discharge,"eijsden.grens__OW__Q__NVT__NVT__m3pers__NVT__NVT__-__NVT__NVT [one copy per timestamp, SB first]",core
+eijsden_spm_daily,eijsden,Maas,"SPM concentration, 24-h composite",mg/l,periodic,1D,rws/eijsden/spm_daily,eijsden__OW__CONCTTE__OS__NVT__mgperl__NVT__NVT__-__NVT__NVT [BemonsteringsSoort TP24U],core
+eijsden_spm_cd,eijsden,Maas,Cd in SPM,mg/kg dw,event-based,~7D,rws/eijsden/spm/cd,eijsden__ZS__MASSFTE__Cd__dg__mgperkg__NVT__NVT__-__NVT__NVT,core
+eijsden_spm_cu,eijsden,Maas,Cu in SPM,mg/kg dw,event-based,~7D,rws/eijsden/spm/cu,eijsden__ZS__MASSFTE__Cu__dg__mgperkg__NVT__NVT__-__NVT__NVT,core
+eijsden_spm_ni,eijsden,Maas,Ni in SPM,mg/kg dw,event-based,~7D,rws/eijsden/spm/ni,eijsden__ZS__MASSFTE__Ni__dg__mgperkg__NVT__NVT__-__NVT__NVT,core
+eijsden_spm_pb,eijsden,Maas,Pb in SPM,mg/kg dw,event-based,~7D,rws/eijsden/spm/pb,eijsden__ZS__MASSFTE__Pb__dg__mgperkg__NVT__NVT__-__NVT__NVT,core
+eijsden_spm_zn,eijsden,Maas,Zn in SPM,mg/kg dw,event-based,~7D,rws/eijsden/spm/zn,eijsden__ZS__MASSFTE__Zn__dg__mgperkg__NVT__NVT__-__NVT__NVT,core
+eijsden_spm_lutum,eijsden,Maas,"lutum (< 2 um) in SPM, dry-matter basis",% dw,event-based,~7D,rws/eijsden/spm/lutum,eijsden__ZS__KGF__NVT__Dk0002dg__pct__NVT__NVT__-__NVT__NVT,core
+eijsden_spm_corg,eijsden,Maas,organic carbon in SPM,% dw,event-based,~7D,rws/eijsden/spm/corg,eijsden__ZS__MASSFTE__Corg__Cdg__pct__NVT__NVT__-__NVT__NVT,core
+lobith_turbidity,lobith,Rijn (Bovenrijn),turbidity,FTU,periodic,1h,rws/lobith/turbidity,lobith.ponton__OW__TROEBHD__NVT__NVT__FTU__GEM__NVT__-__NVT__NVT,core
+lobith_discharge,lobith,Rijn (Bovenrijn),discharge,m3/s,periodic,10min,rws/lobith/discharge,"lobith.bovenrijn.tolkamer__OW__Q__NVT__NVT__m3pers__NVT__NVT__-__NVT__NVT [F216 before 2017, F230 from 2017; one copy per timestamp, SB first]",core
+lobith_spm_daily,lobith,Rijn (Bovenrijn),"SPM concentration, 24-h composite",mg/l,periodic,1D,rws/lobith/spm_daily,lobith.ponton__OW__CONCTTE__OS__NVT__mgperl__NVT__NVT__-__NVT__NVT [BemonsteringsSoort TP24U],core
+lobith_spm_cd,lobith,Rijn (Bovenrijn),Cd in SPM,mg/kg dw,event-based,~14D,rws/lobith/spm/cd,lobith.ponton__ZS__MASSFTE__Cd__dg__mgperkg__NVT__NVT__-__NVT__NVT,core
+lobith_spm_cu,lobith,Rijn (Bovenrijn),Cu in SPM,mg/kg dw,event-based,~14D,rws/lobith/spm/cu,lobith.ponton__ZS__MASSFTE__Cu__dg__mgperkg__NVT__NVT__-__NVT__NVT,core
+lobith_spm_ni,lobith,Rijn (Bovenrijn),Ni in SPM,mg/kg dw,event-based,~14D,rws/lobith/spm/ni,lobith.ponton__ZS__MASSFTE__Ni__dg__mgperkg__NVT__NVT__-__NVT__NVT,core
+lobith_spm_pb,lobith,Rijn (Bovenrijn),Pb in SPM,mg/kg dw,event-based,~14D,rws/lobith/spm/pb,lobith.ponton__ZS__MASSFTE__Pb__dg__mgperkg__NVT__NVT__-__NVT__NVT,core
+lobith_spm_zn,lobith,Rijn (Bovenrijn),Zn in SPM,mg/kg dw,event-based,~14D,rws/lobith/spm/zn,lobith.ponton__ZS__MASSFTE__Zn__dg__mgperkg__NVT__NVT__-__NVT__NVT,core
+lobith_spm_lutum,lobith,Rijn (Bovenrijn),"lutum (< 2 um) in SPM, dry-matter basis",% dw,event-based,~14D,rws/lobith/spm/lutum,lobith.ponton__ZS__KGF__NVT__Dk0002dg__pct__NVT__NVT__-__NVT__NVT,core
+lobith_spm_corg,lobith,Rijn (Bovenrijn),organic carbon in SPM,% dw,event-based,~14D,rws/lobith/spm/corg,lobith.ponton__ZS__MASSFTE__Corg__Cdg__pct__NVT__NVT__-__NVT__NVT,core
+eijsden_water_zn_total,eijsden,Maas,"Zn in water, total",ug/l,event-based,~7D,rws/eijsden/water/zn_total,eijsden__OW__CONCTTE__Zn__NVT__ugperl__NVT__NVT__-__NVT__NVT [BemonsteringsSoort SB],optional
+eijsden_water_zn_dissolved,eijsden,Maas,"Zn in water, dissolved",ug/l,event-based,~7D,rws/eijsden/water/zn_dissolved,eijsden__OW__CONCTTE__Zn__nf__ugperl__NVT__NVT__-__NVT__NVT [BemonsteringsSoort SB],optional
+eijsden_water_cu_total,eijsden,Maas,"Cu in water, total",ug/l,event-based,~7D,rws/eijsden/water/cu_total,eijsden__OW__CONCTTE__Cu__NVT__ugperl__NVT__NVT__-__NVT__NVT [BemonsteringsSoort SB],optional
+eijsden_water_cu_dissolved,eijsden,Maas,"Cu in water, dissolved",ug/l,event-based,~7D,rws/eijsden/water/cu_dissolved,eijsden__OW__CONCTTE__Cu__nf__ugperl__NVT__NVT__-__NVT__NVT [BemonsteringsSoort SB],optional
+eijsden_water_spm_grab,eijsden,Maas,"SPM concentration, grab sample",mg/l,event-based,~7D,rws/eijsden/water/spm_grab,eijsden__OW__CONCTTE__OS__NVT__mgperl__NVT__NVT__-__NVT__NVT [BemonsteringsSoort SB],optional
+lobith_water_zn_total,lobith,Rijn (Bovenrijn),"Zn in water, total",ug/l,event-based,~14D,rws/lobith/water/zn_total,lobith.ponton__OW__CONCTTE__Zn__NVT__ugperl__NVT__NVT__-__NVT__NVT [BemonsteringsSoort SB],optional
+lobith_water_zn_dissolved,lobith,Rijn (Bovenrijn),"Zn in water, dissolved",ug/l,event-based,~14D,rws/lobith/water/zn_dissolved,lobith.ponton__OW__CONCTTE__Zn__nf__ugperl__NVT__NVT__-__NVT__NVT [BemonsteringsSoort SB],optional
+lobith_water_cu_total,lobith,Rijn (Bovenrijn),"Cu in water, total",ug/l,event-based,~14D,rws/lobith/water/cu_total,lobith.ponton__OW__CONCTTE__Cu__NVT__ugperl__NVT__NVT__-__NVT__NVT [BemonsteringsSoort SB],optional
+lobith_water_cu_dissolved,lobith,Rijn (Bovenrijn),"Cu in water, dissolved",ug/l,event-based,~14D,rws/lobith/water/cu_dissolved,lobith.ponton__OW__CONCTTE__Cu__nf__ugperl__NVT__NVT__-__NVT__NVT [BemonsteringsSoort SB],optional
+lobith_water_spm_grab,lobith,Rijn (Bovenrijn),"SPM concentration, grab sample",mg/l,event-based,~14D,rws/lobith/water/spm_grab,lobith.ponton__OW__CONCTTE__OS__NVT__mgperl__NVT__NVT__-__NVT__NVT [BemonsteringsSoort SB],optional
+keizersveer_spm_cd,keizersveer,Maas (Bergsche Maas),Cd in SPM,mg/kg dw,event-based,~91D,rws/keizersveer/spm/cd,hank.bergschemaas__ZS__MASSFTE__Cd__dg__mgperkg__NVT__NVT__-__NVT__NVT,optional
+keizersveer_spm_cu,keizersveer,Maas (Bergsche Maas),Cu in SPM,mg/kg dw,event-based,~91D,rws/keizersveer/spm/cu,hank.bergschemaas__ZS__MASSFTE__Cu__dg__mgperkg__NVT__NVT__-__NVT__NVT,optional
+keizersveer_spm_ni,keizersveer,Maas (Bergsche Maas),Ni in SPM,mg/kg dw,event-based,~91D,rws/keizersveer/spm/ni,hank.bergschemaas__ZS__MASSFTE__Ni__dg__mgperkg__NVT__NVT__-__NVT__NVT,optional
+keizersveer_spm_pb,keizersveer,Maas (Bergsche Maas),Pb in SPM,mg/kg dw,event-based,~91D,rws/keizersveer/spm/pb,hank.bergschemaas__ZS__MASSFTE__Pb__dg__mgperkg__NVT__NVT__-__NVT__NVT,optional
+keizersveer_spm_zn,keizersveer,Maas (Bergsche Maas),Zn in SPM,mg/kg dw,event-based,~91D,rws/keizersveer/spm/zn,hank.bergschemaas__ZS__MASSFTE__Zn__dg__mgperkg__NVT__NVT__-__NVT__NVT,optional
+kampen_spm_cd,kampen,IJssel,Cd in SPM,mg/kg dw,event-based,~91D,rws/kampen/spm/cd,kampen__ZS__MASSFTE__Cd__dg__mgperkg__NVT__NVT__-__NVT__NVT,optional
+kampen_spm_cu,kampen,IJssel,Cu in SPM,mg/kg dw,event-based,~91D,rws/kampen/spm/cu,kampen__ZS__MASSFTE__Cu__dg__mgperkg__NVT__NVT__-__NVT__NVT,optional
+kampen_spm_ni,kampen,IJssel,Ni in SPM,mg/kg dw,event-based,~91D,rws/kampen/spm/ni,kampen__ZS__MASSFTE__Ni__dg__mgperkg__NVT__NVT__-__NVT__NVT,optional
+kampen_spm_pb,kampen,IJssel,Pb in SPM,mg/kg dw,event-based,~91D,rws/kampen/spm/pb,kampen__ZS__MASSFTE__Pb__dg__mgperkg__NVT__NVT__-__NVT__NVT,optional
+kampen_spm_zn,kampen,IJssel,Zn in SPM,mg/kg dw,event-based,~91D,rws/kampen/spm/zn,kampen__ZS__MASSFTE__Zn__dg__mgperkg__NVT__NVT__-__NVT__NVT,optional

@@ -1,0 +1,9 @@
+parameter,substance_nl,A,B,C,lutum_min_pct,lutum_max_pct,om_min_pct,om_max_pct,standard_lutum_pct,standard_om_pct,source,version,location
+As,arseen,15,0.4,0.4,2,,2,,25,10,Regeling bodemkwaliteit 2022 (BWBR0047808),toestand 2026-01-31,"Bijlage G: formule bodemtypecorrectie; tabel 2 (A, B, C); tabel 3 (minimum/maximum, anorganische stoffen)"
+Cd,cadmium,0.4,0.007,0.021,2,,2,,25,10,Regeling bodemkwaliteit 2022 (BWBR0047808),toestand 2026-01-31,"Bijlage G: formule bodemtypecorrectie; tabel 2 (A, B, C); tabel 3 (minimum/maximum, anorganische stoffen)"
+Cr,chroom,50,2,0,2,,2,,25,10,Regeling bodemkwaliteit 2022 (BWBR0047808),toestand 2026-01-31,"Bijlage G: formule bodemtypecorrectie; tabel 2 (A, B, C); tabel 3 (minimum/maximum, anorganische stoffen)"
+Cu,koper,15,0.6,0.6,2,,2,,25,10,Regeling bodemkwaliteit 2022 (BWBR0047808),toestand 2026-01-31,"Bijlage G: formule bodemtypecorrectie; tabel 2 (A, B, C); tabel 3 (minimum/maximum, anorganische stoffen)"
+Hg,kwik,0.2,0.0034,0.0017,2,,2,,25,10,Regeling bodemkwaliteit 2022 (BWBR0047808),toestand 2026-01-31,"Bijlage G: formule bodemtypecorrectie; tabel 2 (A, B, C); tabel 3 (minimum/maximum, anorganische stoffen)"
+Ni,nikkel,10,1,0,2,,2,,25,10,Regeling bodemkwaliteit 2022 (BWBR0047808),toestand 2026-01-31,"Bijlage G: formule bodemtypecorrectie; tabel 2 (A, B, C); tabel 3 (minimum/maximum, anorganische stoffen)"
+Pb,lood,50,1,1,2,,2,,25,10,Regeling bodemkwaliteit 2022 (BWBR0047808),toestand 2026-01-31,"Bijlage G: formule bodemtypecorrectie; tabel 2 (A, B, C); tabel 3 (minimum/maximum, anorganische stoffen)"
+Zn,zink,50,3,1.5,2,,2,,25,10,Regeling bodemkwaliteit 2022 (BWBR0047808),toestand 2026-01-31,"Bijlage G: formule bodemtypecorrectie; tabel 2 (A, B, C); tabel 3 (minimum/maximum, anorganische stoffen)"

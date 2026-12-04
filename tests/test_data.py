@@ -1,4 +1,4 @@
-"""Checks against the real dataset; skipped when data/raw/dataset is not present."""
+"""Checks against the real dataset; skipped when data/dataset is not present."""
 
 import pytest
 

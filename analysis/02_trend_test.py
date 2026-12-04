@@ -18,7 +18,7 @@ Two runs per series:
   training  2012-2020  - this is what may inform model design (no peek at the evaluation years)
   all       2012-2025  - descriptive, for the report
 
-Usage: python analysis/02_trend_test.py data/raw/dataset/Full/model_table.csv
+Usage: python analysis/02_trend_test.py data/dataset/model_table.csv
 """
 import sys
 

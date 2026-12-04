@@ -24,11 +24,11 @@ Rijkswaterstaat WaterWebservices (public), 2012–2025: 40 sensors at four stati
 - https://rijkswaterstaatdata.nl/waterdata/
 - https://waterinfo.rws.nl/nav/bulkdownload
 
-The dataset (~185 MB) is **not in git**: get the `dataset` folder from the group's shared drive and put it at `data/raw/dataset/`, so that `data/raw/dataset/Full/readings.csv` exists. `data/raw/dataset/DATASET.md` (tracked) describes the files. The code only reads `Full/`; `Divided/` is the same data split by year. The project proposal is `data/raw/Group13_Project_Dataset.docx`.
+The dataset is in git, in `data/dataset/` (about 10 MB, with `readings.csv` gzipped); `data/dataset/DATASET.md` describes the files. The project proposal is `data/raw/Group13_Project_Dataset.docx`.
 
 ## Getting started
 
-Requires Python 3.11+. Put the dataset in place (see Data above), then:
+Requires Python 3.11+:
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
@@ -63,7 +63,7 @@ rdt replay                            # waits for the twin, then publishes at re
 docker compose up --build             # Mosquitto, twin with dashboard (http://localhost:8050) and replay
 ```
 
-The dataset is mounted from `data/raw/dataset/Full`; set `RDT_DATA_DIR` to use another folder.
+The image contains the code, the configuration and the dataset, so nothing else is needed.
 
 ## Project layout
 
@@ -75,5 +75,6 @@ analysis/        statistical analysis: 01 correlations, 02 trend test, 03 model 
                  04 soft-sensor evaluation (2021–2024), 05 input tuning on a 2018–2020 validation split
                  (outputs in analysis/results/)
 docs/            architecture notes
-data/raw/        project proposal; dataset goes in data/raw/dataset/ (not in git)
+data/dataset/    the dataset (readings gzipped)
+data/raw/        project proposal
 ```

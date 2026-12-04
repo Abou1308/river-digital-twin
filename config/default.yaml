@@ -2,7 +2,7 @@
 # Relative paths are resolved against the project root (the parent of this folder).
 
 paths:
-  data_dir: data/raw/dataset/Full
+  data_dir: data/dataset
 
 # Time split. The soft sensor may only be fitted on data strictly before `train_end`;
 # the replay streams data from `replay_start` onward. Keep replay_start >= train_end.

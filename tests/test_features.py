@@ -23,7 +23,7 @@ CHECK = ["q_mean_7d", "q_mean_24h", "q_max_7d", "turb_mean_7d", "turb_mean_24h",
 @pytest.fixture(scope="module")
 def real():
     cfg = load_config(DEFAULT_CONFIG)
-    if not (cfg.data_dir / "readings.csv").exists():
+    if not (cfg.data_dir / "readings.csv.gz").exists():
         pytest.skip("dataset not available")
     from rdt.data import load_model_table, load_readings
     mt = load_model_table(cfg.data_dir)

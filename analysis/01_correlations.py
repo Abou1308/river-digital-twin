@@ -17,7 +17,7 @@ script reports, per station / metal / sensor feature:
 
 Samples are treated as an ordered sequence (sampling is near-regular: 90% of gaps are exactly 7 / 14 d).
 
-Usage: python analysis/01_correlations.py data/raw/dataset/Full/model_table.csv [period]
+Usage: python analysis/01_correlations.py data/dataset/model_table.csv [period]
 
 period (optional): e.g. "training" to use only 2012-2020. Use "training" for anything that informs
 feature selection, so the evaluation years (2021-2025) stay unseen.

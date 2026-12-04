@@ -22,7 +22,7 @@ Tests of ridge_sl against each other model, on the per-sample loss difference d_
   boot circular block bootstrap (blocks of ~2 months of samples) 95% interval for the difference in
        median absolute % error. Blocks keep neighbouring samples together.
 
-Usage: python analysis/03_model_comparison.py data/raw/dataset/Full/model_table.csv
+Usage: python analysis/03_model_comparison.py data/dataset/model_table.csv
 """
 import sys
 import warnings
