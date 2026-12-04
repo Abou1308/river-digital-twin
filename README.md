@@ -6,7 +6,7 @@ Digital twin of heavy metals in the suspended sediment entering the Netherlands 
 
 Cadmium, copper, nickel, lead and zinc in suspended sediment are only known from lab analyses, taken weekly at Eijsden and fortnightly at Lobith. The twin estimates them continuously between lab samples, with uncertainty, and turns the estimates into the probability of each quality class of the *Regeling bodemkwaliteit 2022* and of each reuse application in the *Besluit activiteiten leefomgeving*.
 
-A replay publishes the 2021–2024 readings of 20 sensors through an MQTT broker, one topic per sensor (`rws/<station>/<quantity>`), at a configurable speed. The twin subscribes and keeps the current state per station: a Kalman soft sensor, fitted only on 2012–2020 and updated online by every arriving lab result, gives a joint estimate of the five metals every six simulated hours, from which the class and use-case probabilities follow. Each lab result is first compared with the prediction made before it was known, which drives the accuracy scores and a CUSUM drift detector, and only then assimilated. A dashboard shows the state: a map coloured by class, the metals against the class limits, time series with 90% ranges and the arriving lab results, use-case probabilities, alerts and advice on when another lab sample is worth taking.
+A replay publishes the 2021–2024 readings of 20 sensors through an MQTT broker, one topic per sensor (`rws/<station>/<quantity>`), at a configurable speed. The twin subscribes and keeps the current state per station: a Kalman soft sensor, fitted only on 2012–2020 and updated online by every arriving lab result, gives a joint estimate of the five metals every six simulated hours, from which the class and use-case probabilities follow. Each lab result is first compared with the prediction made before it was known, which drives the accuracy scores and a CUSUM drift detector, and only then assimilated. Sensor-health checks warn when a sensor goes silent, gets stuck on one value or sends impossible readings. A dashboard shows the state: a map coloured by class, the metals against the class limits, time series with 90% ranges and the arriving lab results, use-case probabilities, alerts and advice on when another lab sample is worth taking.
 
 ## Quick start with Docker
 
@@ -64,7 +64,9 @@ docker/          Mosquitto configuration
 analysis/        statistical analyses, outputs in analysis/results/:
                  01 metal-sensor correlations, 02 long-term trend test, 03 baseline model comparison,
                  04 soft-sensor evaluation on 2021–2024, 05 extra inputs on a 2018–2020 validation split,
-                 06 interval calibration, 07 sampling policy
-docs/            ARCHITECTURE.md (modules and design rules), DREDGING_THRESHOLDS.md (regulatory limits)
+                 06 interval calibration, 07 sampling policy, 08 river state as an input,
+                 09 downstream transfer, 10 linking the metals' errors, 11 final test, 12 sensor health
+docs/            ARCHITECTURE.md (modules and design rules), DREDGING_THRESHOLDS.md (regulatory limits),
+                 DATA_SOURCES.md (where every input comes from), report/ (representation-model figure)
 data/raw/        project proposal
 ```

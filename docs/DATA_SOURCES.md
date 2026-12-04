@@ -7,10 +7,10 @@ source or a new derived input is introduced.
 
 | What | Source | Files |
 |---|---|---|
-| Sensor readings 2012–2025 at Eijsden (Maas), Lobith (Rhine), Keizersveer, Kampen: turbidity (hourly), discharge (10 min), suspended sediment, lab analyses of metals, grain size, organic carbon (~1.68 million readings) | Rijkswaterstaat WaterWebservices (public), downloaded via its API: https://rijkswaterstaatdata.nl/waterdata/ | `data/raw/dataset/Full/readings.csv`, `sensors.csv` |
+| Sensor readings 2012–2025 at Eijsden (Maas), Lobith (Rhine), Keizersveer, Kampen: turbidity (hourly), discharge (10 min), suspended sediment, lab analyses of metals, grain size, organic carbon (~1.68 million readings) | Rijkswaterstaat WaterWebservices (public), downloaded via its API: https://rijkswaterstaatdata.nl/waterdata/ | `data/dataset/readings.csv.gz`, `sensors.csv` |
 | One row per lab sample, with metals and sensor features | Built by us from the readings above | `model_table.csv` |
 
-Processing before the twin (see `data/raw/dataset/DATASET.md`, `src/rdt/data/cleaning.py`): timestamps to
+Processing before the twin (see `data/dataset/DATASET.md`, `src/rdt/data/cleaning.py`): timestamps to
 UTC, gap values and duplicates removed, values below the detection limit kept with `censored = True`;
 negative turbidity / discharge dropped on arrival; Rijkswaterstaat flags 50 / 20 / 25 dropped from training only.
 
