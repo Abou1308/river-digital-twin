@@ -1,5 +1,5 @@
-"""Words and tables on the dashboard: summaries, verdicts, the accuracy scoreboard, the limit table and
-the sampling advice. Data in, strings / table rows out."""
+"""Words and tables on the dashboard: summaries, verdicts, the accuracy scoreboard and the sampling
+advice. Data in, strings / table rows out."""
 
 from __future__ import annotations
 
@@ -8,7 +8,6 @@ from datetime import datetime, timedelta
 import pandas as pd
 
 from rdt.quality import USE_CASES, QualityAssessment
-from rdt.quality.classify import LIMIT_TESTS
 from rdt.state import Alert, LabComparison
 
 # --- names -----------------------------------------------------------------------------------------
@@ -27,22 +26,9 @@ LAND_USES = {"land_landbouw": "Farmland / nature", "land_wonen": "Residential la
              "land_industrie": "Industrial land", "spread_land": "Spread on nearby land",
              "gbt_land": "Large-scale fill on land"}
 
-# Options of the probability-over-time chart (section 4), which also colour the map: value -> label.
+# Options of the "Colour the map by" dropdown: value -> label.
 QUALITY_VIEWS = {"water": "Water-bed class", "land": "Land class",
                  **{use_id: f"Allowed: {label}" for use_id, label in USE_CASE_LABELS.items()}}
-
-# The rule behind each use case in plain words (the legal source is in USE_CASES).
-RULE_TEXT = {
-    "water_bed": "at most 'moderately contaminated'",
-    "spread_fresh": "fresh-water spreading limits",
-    "spread_salt": "salt-water spreading limits (measured values; 2 metals may go up to 1.5x)",
-    "gbt_water": "low-emission limits and at most 'moderately contaminated'",
-    "land_landbouw": "'agriculture / nature' (clean)",
-    "land_wonen": "at most 'residential'",
-    "land_industrie": "at most 'industrial'",
-    "spread_land": "limits for spreading on nearby land",
-    "gbt_land": "low-emission limits and at most 'industrial'",
-}
 
 USE_CASE_NOTE = ("Chance that a lab sample of the suspended sediment taken on this day would meet the metal limits "
                  "(Cd, Cu, Ni, Pb, Zn only) of the Dutch Soil Quality Regulation 2022 (Rbk) and Environmental "
@@ -185,59 +171,6 @@ def quality_summary(q: QualityAssessment | None, property_window: int, corg_to_o
     return (f"{q.time_utc:%Y-%m-%d %H:%M} UTC · most likely water-bed class: {water} ({q.water_class[water]:.0%}) · "
             f"land class: {land} ({q.land_class[land]:.0%}) · soil-type correction with "
             f"{q.lutum_pct:.0f}% clay (<2 µm), {q.om_pct:.0f}% organic matter ({basis}).")
-
-
-def limit_table(assessor, q: QualityAssessment | None, estimates: dict[str, tuple[float, float, float]],
-                metals: tuple[str, ...]) -> tuple[list[dict], list[dict], str]:
-    """The numbers behind the use-case charts, for checking: per use case the limit of each metal as a
-    measured concentration at this day's clay / organic matter (the stricter one if a rule has two), with
-    ✓ / ✗ for the twin's median. `estimates`: metal -> (median, lower, upper).
-    Returns (rows, columns, note) for a DataTable."""
-    if q is None or assessor is None:
-        return [], [], ""
-    table_metals = [m for m in metals if m in assessor.table.index]
-
-    estimate_row = {"use": "Twin's estimate on this day", "rule": "median (90% range)"}
-    for metal in table_metals:
-        if metal in estimates:
-            median, lower, upper = estimates[metal]
-            estimate_row[metal] = (f"{format_concentration(median)} "
-                                   f"({format_concentration(lower)}–{format_concentration(upper)})")
-    estimate_row["source"] = ""
-    rows = [estimate_row]
-
-    for use_id, name in {**WATER_USES, **LAND_USES}.items():
-        row = {"use": name, "rule": RULE_TEXT[use_id], "source": USE_CASE_SOURCES[use_id]}
-        for metal in table_metals:
-            limit = _use_case_limit(assessor, use_id, metal, q.lutum_pct, q.om_pct)
-            row[metal] = format_concentration(limit) + _tick(estimates, metal, limit)
-        rows.append(row)
-
-    columns = ([{"name": "Use", "id": "use"}, {"name": "Rule", "id": "rule"}]
-               + [{"name": f"{m.capitalize()} (mg/kg)", "id": m} for m in table_metals]
-               + [{"name": "Legal source", "id": "source"}])
-    note = (f"Limits are converted to this day's clay ({q.lutum_pct:.0f}%) and organic matter ({q.om_pct:.0f}%), "
-            "so they compare directly with a lab result. ✓ = the twin's estimate is below the limit, ✗ = above. "
-            "A use is allowed only if every metal is below its limit. The chance in the charts also counts the "
-            "uncertainty of the estimate (the 90% range), so it can be below 100% even when every metal has a ✓.")
-    return rows, columns, note
-
-
-def _use_case_limit(assessor, use_id: str, metal: str, lutum_pct: float, om_pct: float) -> float:
-    """A use case's limit for one metal, as a measured concentration (the strictest if it has several)."""
-    if use_id == "spread_salt":                       # tested on measured values: no soil-type correction
-        return float(assessor.table.at[metal, "spread_salt"])
-    return min(assessor.measured_limit(metal, column, lutum_pct, om_pct) for column in LIMIT_TESTS[use_id])
-
-
-def _tick(estimates: dict[str, tuple[float, float, float]], metal: str, limit: float) -> str:
-    """' ✓' if the twin's median is within the limit, ' ✗' if not, '' without an estimate."""
-    if metal not in estimates:
-        return ""
-    median = estimates[metal][0]
-    if median <= limit:
-        return " ✓"
-    return " ✗"
 
 
 # --- lab-sampling advice ------------------------------------------------------------------------------

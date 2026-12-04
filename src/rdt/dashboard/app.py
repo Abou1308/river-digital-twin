@@ -3,15 +3,14 @@
 What the dashboard shows (kept here rather than as text on the page):
 
 Overview card (top, rdt/dashboard/overview.py): a map of the stations and rivers (simplified courses, display
-only); around each modelled station a stretch of river is coloured by what the section-4 dropdown shows
-(most likely water-bed or land class, or the chance a use is allowed) on the viewed day; clicking a station
+only); downstream of each modelled station a stretch of river is coloured by what the "Colour the map by"
+dropdown shows (most likely water-bed or land class, or the chance a use is allowed) on the viewed day; clicking a station
 selects it. Next to it three tiles for the selected station: most likely water-bed class, most likely land
 class (in words: what it can be used for) and the age of the newest lab sample with the sampling advice.
 Below the tiles, per metal, the twin's median and 90% range against the water-bed class zones: each metal's
 own limits are written at the zone borders, and each row is stretched so that they line up (one
 equal-width zone per class, log scale between the limits; see `overview.meter_position`). The metal
-furthest right decides the class (★). Under the dredging use-case charts, "Check the numbers" lists the
-limit of every metal for every use (`text.limit_table`).
+furthest right decides the class (★).
 
 Main chart, top panel: the twin's estimate of the selected metal in suspended sediment at the selected
 station (median, solid line), lab results (points; white = below detection limit), the reference model
@@ -61,8 +60,8 @@ from typing import NamedTuple
 from dash import Dash, Input, Output, State, ctx, dash_table, dcc, html, no_update
 
 from rdt.dashboard import charts, overview, text
-from rdt.dashboard.caches import (DailyStats, EstimateRow, EstimateSeries, QualitySeries, day_cutoff, rows_until,
-                                  series_until, window_series)
+from rdt.dashboard.caches import (DailyStats, EstimateRow, EstimateSeries, day_cutoff, rows_until,
+                                  window_series)
 from rdt.dashboard.theme import FONT
 from rdt.data.cleaning import passes_arrival_rules
 from rdt.quality import WATER_BOUNDS, WATER_CLASSES, QualityAssessment, QualityAssessor
@@ -145,8 +144,8 @@ def _tile(slot: str, label: str) -> html.Div:
     ])
 
 
-def _heading(icon: str, heading_text: str, **kwargs) -> html.H3:
-    return html.H3(children=[html.Span(icon, className="icon"), html.Span(heading_text, **kwargs)])
+def _heading(heading_text: str, **kwargs) -> html.H3:
+    return html.H3(children=[html.Span(heading_text, **kwargs)])
 
 
 def _step_button(button_id: str) -> html.Button:
@@ -183,7 +182,11 @@ def _viewer_bar() -> html.Header:
 def _overview_card() -> html.Section:
     """Map, headline tiles and the per-metal limit meter."""
     return html.Section(className="card", children=[
-        _heading("◉", "", id="overview-heading"),
+        _heading("", id="overview-heading"),
+        html.Div(className="controls compact", children=[_control(
+            "Colour the map by", dcc.Dropdown(
+                id="quality-view", value="water", clearable=False, style={"width": "380px"},
+                options=[{"label": label, "value": value} for value, label in text.QUALITY_VIEWS.items()]))]),
         html.Div(className="overview", children=[
             html.Div(className="map-box", children=[
                 dcc.Graph(id="station-map", style={"height": "100%"},
@@ -218,46 +221,32 @@ def _metal_card(stations: list[str], metals: tuple[str, ...], sensor_controls: l
 
 
 def _dredging_card() -> html.Section:
-    """Sampling advice, class probabilities, use cases, the limit table and the probability timeline."""
+    """Sampling advice, class probabilities and use cases."""
     return html.Section(className="card", children=[
-        _heading("⛏", "Dredged sediment", id="quality-heading"),
+        _heading("Dredged sediment", id="quality-heading"),
         html.Div(id="sampling-advice", className="advice hidden", children=[
             html.Div(id="sampling-headline", className="advice-head"),
             html.Div(id="sampling-reason", className="advice-body"),
         ]),
-        html.Div("1. Which quality class would the sediment get?", className="subhead"),
         html.Div(id="class-summary", className="summary"),
         dcc.Graph(id="class-bars", style={"height": "170px"}, config=GRAPH_CONFIG),
         html.Div(className="grid-2 even", children=[
             html.Div(children=[
-                html.Div("2. Can it be used in water?", className="subhead", title=text.USE_CASE_NOTE),
+                html.Div("Can it be used in water?", className="subhead", title=text.USE_CASE_NOTE),
                 dcc.Graph(id="use-water", style={"height": "230px"}, config=GRAPH_CONFIG),
             ]),
             html.Div(children=[
-                html.Div("3. Can it be used on land?", className="subhead", title=text.USE_CASE_NOTE),
+                html.Div("Can it be used on land?", className="subhead", title=text.USE_CASE_NOTE),
                 dcc.Graph(id="use-land", style={"height": "270px"}, config=GRAPH_CONFIG),
             ]),
         ]),
-        html.Details(className="check", children=[
-            html.Summary("Check the numbers: the limit of each metal for each use"),
-            html.Div(id="limits-note", className="key"),
-            dash_table.DataTable(id="limits-table", style_cell=TABLE_CELL, style_header=TABLE_HEADER,
-                                 style_table={"overflowX": "auto"},
-                                 style_data_conditional=[{"if": {"row_index": 0},
-                                                          "backgroundColor": "#eef4fa", "fontWeight": "600"}]),
-        ]),
-        html.Div(className="controls compact", children=[_control(
-            "4. How this changed up to this day (this choice also colours the map at the top)", dcc.Dropdown(
-                id="quality-view", value="water", clearable=False, style={"width": "380px"},
-                options=[{"label": label, "value": value} for value, label in text.QUALITY_VIEWS.items()]))]),
-        dcc.Graph(id="quality-ts", style={"height": "260px"}, config=GRAPH_CONFIG),
     ])
 
 
 def _accuracy_card(ref_name: str) -> html.Section:
     """Running comparison of the twin with the reference model."""
     return html.Section(className="card", children=[
-        _heading("◎", f"Accuracy up to this day: twin vs. {ref_name}"),
+        _heading(f"Accuracy up to this day: twin vs. {ref_name}"),
         html.Div(className="grid-2", children=[
             dash_table.DataTable(
                 id="scoreboard", style_cell=TABLE_CELL, style_header=TABLE_HEADER,
@@ -302,7 +291,6 @@ class Dashboard:
         self.replay_finished = replay_finished
         self.stations = [s.id for s in network.modelled_stations()]
         self.estimate_series = EstimateSeries()
-        self.quality_series = QualitySeries()
         self.daily_stats = DailyStats()
 
     # -- sensor selectors ----------------------------------------------------------------------------
@@ -575,8 +563,6 @@ class Dashboard:
         day_end = self.day_end(day)
         assessment = self.latest_assessment(station, day_end)
         corg_to_om = self.quality.corg_to_om if self.quality is not None else float("nan")
-        rows, columns, note = text.limit_table(self.quality, assessment, self.latest_estimates(station, day_end),
-                                               self.metals)
         return {
             "heading": f"Dredged sediment at {(station or '').capitalize()}{self.on_day_text(day)}",
             "heading_hover": text.quality_summary(assessment, self.property_window, corg_to_om),
@@ -584,9 +570,6 @@ class Dashboard:
             "class_bars": charts.class_bars(assessment),
             "use_water": charts.use_case_bars(assessment, text.WATER_USES),
             "use_land": charts.use_case_bars(assessment, text.LAND_USES),
-            "limits_rows": rows,
-            "limits_columns": columns,
-            "limits_note": note,
         }
 
     def refresh_sampling_advice(self, day, slider_max, station) -> dict:
@@ -595,12 +578,6 @@ class Dashboard:
             self.sampling, self.latest_assessment(station, day_end), self.now(day_end),
             self.last_lab_sample(station, day_end))
         return {"headline": headline, "reason": reason, "css_class": css_class, "rule": rule}
-
-    def refresh_quality_timeline(self, day, slider_max, station, view) -> dict:
-        day_end = self.day_end(day)
-        columns = series_until(self.quality_series.get(station, self.store.quality(station)), day_end)
-        marker = day_end if self.replay_start is not None else None
-        return charts.quality_timeline(columns, view, marker)
 
     def refresh_metal_chart(self, day, slider_max, station, metal, sensor_views) -> dict:
         day_end = self.day_end(day)
@@ -732,9 +709,7 @@ def _register_callbacks(app: Dash, dashboard: Dashboard) -> None:
                 "heading_hover": Output("quality-heading", "title"),
                 "class_summary": Output("class-summary", "children"),
                 "class_bars": Output("class-bars", "figure"),
-                "use_water": Output("use-water", "figure"), "use_land": Output("use-land", "figure"),
-                "limits_rows": Output("limits-table", "data"), "limits_columns": Output("limits-table", "columns"),
-                "limits_note": Output("limits-note", "children")},
+                "use_water": Output("use-water", "figure"), "use_land": Output("use-land", "figure")},
         inputs={**viewed_day, "station": Input("station", "value")},
     )(dashboard.refresh_dredging)
 
@@ -744,11 +719,6 @@ def _register_callbacks(app: Dash, dashboard: Dashboard) -> None:
                 "css_class": Output("sampling-advice", "className"), "rule": Output("sampling-advice", "title")},
         inputs={**viewed_day, "station": Input("station", "value")},
     )(dashboard.refresh_sampling_advice)
-
-    app.callback(
-        output=Output("quality-ts", "figure"),
-        inputs={**viewed_day, "station": Input("station", "value"), "view": Input("quality-view", "value")},
-    )(dashboard.refresh_quality_timeline)
 
     app.callback(
         output=Output("metal-ts", "figure"),

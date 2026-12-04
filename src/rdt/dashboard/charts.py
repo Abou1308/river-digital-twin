@@ -192,35 +192,6 @@ def _segment_text(cls: str, p: float) -> str:
     return ""
 
 
-def quality_timeline(columns: dict[str, list], view: str, day_end: datetime | None = None) -> dict:
-    """For view 'water' / 'land': class probabilities as stacked areas over time (best class at the
-    bottom). For a use-case id: the probability that the use is allowed, as a line."""
-    times = columns.get("t", [])
-    data: list[dict] = []
-    if view in ("water", "land"):
-        colours = WATER_CLASS_COLOURS if view == "water" else LAND_CLASS_COLOURS
-        for cls, colour in colours.items():
-            percent = [p * 100 for p in columns.get(f"{view}:{cls}", [])]
-            data.append({"type": "scatter", "x": times, "y": percent, "mode": "lines", "stackgroup": "p",
-                         "name": cls, "line": {"width": 0.5, "color": colour}, "fillcolor": colour,
-                         "hovertemplate": f"{cls}: %{{y:.0f}}%<extra></extra>"})
-        y_title = "probability of class (%)"
-    else:
-        percent = [p * 100 for p in columns.get(view, [])]
-        data.append({"type": "scatter", "x": times, "y": percent, "mode": "lines",
-                     "line": {"color": TWIN_BLUE}, "fill": "tozeroy", "fillcolor": "rgba(92,143,191,0.2)",
-                     "name": "P(allowed)", "hovertemplate": "%{y:.0f}%<extra></extra>"})
-        y_title = "probability allowed (%)"
-    layout = {**THEME, "xaxis": dict(AXIS), "yaxis": {**AXIS, "range": [0, 100], "title": {"text": y_title}},
-              "margin": {"l": 60, "r": 16, "t": 30, "b": 36}, "hovermode": "x unified",
-              "legend": {"orientation": "h", "y": 1.02, "yanchor": "bottom", "font": {"size": 11}},
-              "uirevision": view}
-    fig = {"data": data, "layout": layout}
-    if day_end is not None:
-        fig = mark_day(fig, day_end)
-    return fig
-
-
 def use_case_bars(q: QualityAssessment | None, uses: dict[str, str]) -> dict:
     """Per dredging use case: probability that a sample taken now meets the metal requirements, coloured by
     verdict (likely >= 90%, unlikely <= 10%). Hover: the metal most likely to block it and the legal rule.

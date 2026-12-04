@@ -1,9 +1,9 @@
-/* Loaded automatically by Dash (assets folder). Font: IBM Plex Mono from Google Fonts; falls back to the
-   system monospace font when offline. */
-@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap");
+/* Loaded automatically by Dash (assets folder). Font: Roboto from Google Fonts; falls back to the
+   system sans-serif font when offline. */
+@import url("https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap");
 
 :root {
-  --font: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  --font: "Roboto", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
   --ink: #14273a;
   --muted: #4a6178;
   --line: #9fb6cc;

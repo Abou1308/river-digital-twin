@@ -42,7 +42,8 @@ RIVERS = {
     "IJssel": [(51.96, 5.97), (52.14, 6.20), (52.25, 6.16), (52.53, 6.05), (52.555, 5.912), (52.59, 5.80)],
 }
 RIVER_LABELS = {"Maas": (51.45, 6.20), "Rijn": (51.55, 6.80), "Waal": (51.92, 5.20), "IJssel": (52.35, 6.27)}
-STRETCH_KM = 22             # river coloured this far up- and downstream of a modelled station
+STRETCH_KM = 30             # river coloured this far downstream of a modelled station (along the river)
+BRANCH_KM = 1.0             # a river that starts this close to a point of another river branches off there
 
 
 def distance_km(a: tuple[float, float], b: tuple[float, float]) -> float:
@@ -52,34 +53,56 @@ def distance_km(a: tuple[float, float], b: tuple[float, float]) -> float:
     return math.hypot(dx, dy)
 
 
-def river_stretch(river: str, lat: float, lon: float, km: float = STRETCH_KM) -> list[tuple[float, float]]:
-    """The part of a river's course within `km` of a point, as a dense list of (lat, lon) (about 1 km
-    apart); empty if the river is not drawn or does not pass near the point."""
-    course = RIVERS.get(river, [])
-    station = (lat, lon)
+def _dense_course(course: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """A river course (upstream to downstream) with points filled in about 1 km apart."""
     dense: list[tuple[float, float]] = []
-    for start, end in zip(course, course[1:]):            # fill in points about 1 km apart
+    for start, end in zip(course, course[1:]):
         steps = max(1, int(distance_km(start, end)))
         for i in range(steps):
             fraction = i / steps
             dense.append((start[0] + (end[0] - start[0]) * fraction, start[1] + (end[1] - start[1]) * fraction))
     if course:
         dense.append(course[-1])
-    near = [distance_km(point, station) <= km for point in dense]
-    if not any(near):
+    return dense
+
+
+def river_downstream(river: str, lat: float, lon: float, km: float = STRETCH_KM) -> list[list[tuple[float, float]]]:
+    """The river from the point nearest to (lat, lon) to `km` further downstream, measured along the river.
+    Where another river branches off (the Rhine into the Waal and Nederrijn, the IJssel from the
+    Nederrijn), the stretch continues into every branch. Returns one list of (lat, lon) per piece; empty if
+    the river is not drawn or does not pass within `km` of the point."""
+    dense = _dense_course(RIVERS.get(river, []))
+    if not dense:
         return []
-    distances = [distance_km(point, station) for point in dense]
-    centre = distances.index(min(distances))
-    first = last = centre                                 # grow one connected piece around the station
-    while first > 0 and near[first - 1]:
-        first -= 1
-    while last < len(dense) - 1 and near[last + 1]:
-        last += 1
-    return dense[first:last + 1]
+    distances = [distance_km(point, (lat, lon)) for point in dense]
+    start = distances.index(min(distances))
+    if distances[start] > km:
+        return []
+    pieces: list[list[tuple[float, float]]] = []
+    _walk_downstream(dense, start, km, pieces, visited={river})
+    return pieces
+
+
+def _walk_downstream(dense: list[tuple[float, float]], start: int, km_left: float,
+                     pieces: list[list[tuple[float, float]]], visited: set[str]) -> None:
+    piece = [dense[start]]
+    pieces.append(piece)
+    i = start
+    while i + 1 < len(dense):
+        step = distance_km(dense[i], dense[i + 1])
+        if step > km_left:
+            break
+        km_left -= step
+        i += 1
+        piece.append(dense[i])
+        for other, course in RIVERS.items():
+            if other not in visited and distance_km(course[0], dense[i]) <= BRANCH_KM:
+                visited.add(other)
+                _walk_downstream(_dense_course(course), 0, km_left, pieces, visited)
 
 
 def map_colour(q: QualityAssessment | None, view: str) -> tuple[str, str]:
-    """Colour of a station's river stretch and a short hover text, for a view of the section-4 chart:
+    """Colour of a station's river stretch and a short hover text, for a view of the "Colour the map by" dropdown:
     'water' / 'land' (most likely class) or a use-case id (chance it is allowed)."""
     if q is None:
         return GREY, "no estimate yet"
@@ -112,7 +135,7 @@ def station_map(stations: list[Station], latest: dict[str, QualityAssessment | N
                 view: str = "water") -> dict:
     """Stations on a map of the Netherlands with its rivers (Plotly's built-in Natural Earth map: drawn as
     SVG, no internet and no WebGL needed, and it redraws reliably during fast replay; a street-map version
-    stopped updating after many quick steps). Around each modelled station a stretch of its river is
+    stopped updating after many quick steps). Downstream of each modelled station a stretch of its river is
     coloured by `map_colour` for `view` (grey: no estimate yet); the station itself is a white dot, the
     selected one bigger with a thick outline. Stretch and dot carry the station id in `customdata` (click
     to select). Other stations (no twin there yet) are small grey dots."""
@@ -139,8 +162,7 @@ def station_map(stations: list[Station], latest: dict[str, QualityAssessment | N
     for s in modelled:
         colour, text = map_colour(latest[s.id], view)
         hovers[s.id] = f"<b>{s.id.capitalize()}</b> ({s.river})<br>{text}<br><i>click to show this station</i>"
-        points = river_stretch(s.river, s.lat, s.lon)
-        if points:
+        for points in river_downstream(s.river, s.lat, s.lon):
             # the river itself changes colour here: drawn over the blue course, only a little wider
             data.append({"type": "scattergeo", "lat": [p[0] for p in points], "lon": [p[1] for p in points],
                          "mode": "lines", "line": {"color": colour, "width": 6}, "showlegend": False,

@@ -78,10 +78,19 @@ def test_map_follows_the_section_4_choice():
     assert overview.map_legend("water")[1][0] == ("Clean", theme.WATER_CLASS_COLOURS["clean"])
 
 
-def test_river_stretch_stays_near_the_station():
-    pts = overview.river_stretch("Maas", 50.777, 5.702, km=10)
-    assert pts and all(overview.distance_km(p, (50.777, 5.702)) <= 10 for p in pts)
-    assert overview.river_stretch("Seine", 50.777, 5.702) == []
+def test_river_stretch_goes_downstream_only():
+    pieces = overview.river_downstream("Maas", 50.777, 5.702, km=10)       # the Maas flows north here
+    points = [p for piece in pieces for p in piece]
+    assert len(pieces) == 1 and points[0] == pytest.approx((50.777, 5.702), abs=0.01)
+    assert all(p[0] >= 50.777 - 0.01 for p in points)
+    assert all(overview.distance_km(p, (50.777, 5.702)) <= 10.5 for p in points)
+    assert overview.river_downstream("Seine", 50.777, 5.702) == []
+
+
+def test_river_stretch_follows_every_branch_after_a_split():
+    pieces = overview.river_downstream("Rijn", 51.862, 6.110, km=30)       # Lobith, just above the split
+    assert len(pieces) >= 3                                                # Rijn, Waal, Nederrijn (+ IJssel)
+    assert all(p[1] <= 6.111 for piece in pieces for p in piece)           # all west of Lobith: downstream
 
 
 def test_selected_station_gets_the_thick_outline():
@@ -90,17 +99,3 @@ def test_selected_station_gets_the_thick_outline():
     fig = overview.station_map(stations, {"eijsden": None, "lobith": None}, "lobith")
     dots = next(tr for tr in fig["data"] if tr["mode"] == "markers+text" and "customdata" in tr)
     assert dots["marker"]["line"]["width"] == [2, 5]
-
-
-def test_limit_table_lists_every_use_with_ticks():
-    from rdt.dashboard import text
-    from rdt.quality import QualityAssessor
-    a = QualityAssessor()
-    q = _q({"clean": 1.0, "slightly contaminated": 0.0, "moderately contaminated": 0.0, "heavily contaminated": 0.0})
-    rows, cols, note = text.limit_table(a, q, {"zn": (500.0, 400.0, 600.0)}, ("zn",))
-    assert len(rows) == 1 + len(text.WATER_USES) + len(text.LAND_USES)
-    by_use = {r["use"]: r for r in rows}
-    water_bed = a.measured_limit("zn", "water_matig", 20, 10)
-    assert by_use["On the water bed"]["zn"] == f"{water_bed:,.0f} ✓"              # 500 is below it
-    assert by_use["Farmland / nature"]["zn"].endswith("✗")
-    assert "clay (20%)" in note and [c["id"] for c in cols][-1] == "source"

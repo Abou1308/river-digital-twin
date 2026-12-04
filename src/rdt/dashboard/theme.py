@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from rdt.quality import LAND_CLASSES, WATER_CLASSES
 
-FONT = "'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace"
+FONT = "Roboto, system-ui, -apple-system, 'Segoe UI', Arial, sans-serif"
 
 # --- text and lines -------------------------------------------------------------------------------
 INK = "#14273a"                 # main text
