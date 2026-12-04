@@ -10,11 +10,15 @@ A replay publishes the 2021–2024 readings of 20 sensors through an MQTT broker
 
 ## Quick start with Docker
 
+Requires Docker with Compose. From the project folder:
+
 ```bash
 docker compose up --build
 ```
 
-This starts three containers: Mosquitto (the MQTT broker), the twin with its dashboard on http://localhost:8050, and the replay. The replay waits until the twin has fitted its model, then publishes at one simulated day per second, so 2021–2024 takes about 24 minutes. The dashboard's day viewer only goes as far as the data that has arrived; press Play with "1 day / sec" to follow the replay as it runs. The image contains the code, the configuration and the dataset, so nothing else is needed.
+This starts three containers: Mosquitto (the MQTT broker), the twin with its dashboard on http://localhost:8050, and the replay. The replay waits until the twin has fitted its model, then publishes at one simulated day per second, so 2021–2024 takes about 24 minutes. The dashboard's day viewer only goes as far as the data that has arrived; to follow the replay as it runs, drag the day slider to its right end and press Play with "1 day / sec". The image contains the code, the configuration and the dataset, so nothing else is needed. Stop everything with `docker compose down`.
+
+The configuration is copied into the image, so after changing `config/default.yaml` (for example the replayed period) run `docker compose up --build` again.
 
 To replay faster, start the broker and the twin first and run the replay with another speed (simulated seconds per wall-clock second; 604800 is one week per second, 0 is as fast as possible):
 
@@ -43,7 +47,7 @@ rdt replay                            # waits for the twin, then publishes at re
 
 The replay waits until the twin reports ready, because MQTT does not keep messages for subscribers that are not connected yet, and ends with a "finished" status so the twin knows when it has received everything. `rdt twin --no-dashboard` waits for the replay to finish and prints a summary.
 
-For development and validation, `rdt run` runs the replay and the twin in one process with an in-memory broker. With the dashboard it computes the whole replay as fast as possible and the day viewer plays it back; `rdt run --no-dashboard --speed 0` replays headless and prints the accuracy of every metal against the lab results, the latest class probabilities, the class scores and the number of alerts. Both process layouts give identical results. `rdt info` summarises the dataset.
+For development and validation, `rdt run` runs the replay and the twin in one process with an in-memory broker. With the dashboard it computes the whole replay as fast as possible and the day viewer plays it back; `rdt run --no-dashboard --speed 0` replays headless and prints the accuracy of every metal against the lab results, the latest class probabilities, the class scores and the number of alerts. This mode is not paced; the paced live replay is the Docker setup or `rdt twin` with `rdt replay`. Both process layouts give identical results. `rdt info` summarises the dataset.
 
 ## Configuration
 
