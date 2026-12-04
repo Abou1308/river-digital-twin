@@ -89,7 +89,8 @@ def test_as_of_hides_late_results(fitted):
     t_s = CUT + timedelta(days=10)
     t_pred = CUT + timedelta(days=15)
     base = fitted.predict("lobith", t_pred, f).mean_log
-    fitted.assimilate("lobith", t_s, "cd", 5.0, False, features=f, available_utc=t_s + timedelta(days=14))
+    cd = fitted.predict("lobith", t_s, f).median()["cd"] * 2   # surprising but plausible
+    fitted.assimilate("lobith", t_s, "cd", cd, False, features=f, available_utc=t_s + timedelta(days=14))
     # at t_pred the result has not arrived yet -> same as without it
     assert np.allclose(fitted.predict("lobith", t_pred, f, as_of=t_pred).mean_log, base)
     assert not np.allclose(fitted.predict("lobith", t_pred, f, as_of=t_s + timedelta(days=15)).mean_log, base)
@@ -103,4 +104,13 @@ def test_outlier_is_limited(fitted):
     post = fitted.predict("lobith", t1, f)
     # Huber update: the level moves by at most ~outlier_k prior sds, far less than ln(100)
     assert post.mean_log[0] - prior.mean_log[0] < 0.5 * np.log(100)
+
+
+def test_gross_error_is_ignored(fitted):
+    """A result >10x the normal value (like Cu 1470 at Lobith, 2020) does not move the estimate at all."""
+    f = {"q_mean_7d": 1500}
+    t1 = CUT + timedelta(days=40)
+    prior = fitted.predict("lobith", t1, f)
+    fitted.assimilate("lobith", t1, "cd", prior.median()["cd"] * 1000, False, features=f)
+    assert np.allclose(fitted.predict("lobith", t1, f).mean_log, prior.mean_log)
 

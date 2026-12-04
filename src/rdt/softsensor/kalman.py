@@ -33,6 +33,17 @@ Live:
 Automatic robustness (applied identically in training and live):
   - outliers: if a result is more than `outlier_k` predicted sd away, its noise variance is inflated
     so that it sits at outlier_k sd (Huber-type update) instead of pulling the level fully.
+  - gross errors: a result more than `reject_factor` (10) times above or below the station's normal
+    value (median of its training results) is not used at all; its standardised innovation is still
+    returned, so it can be reported. Example: Cu 1470 mg/kg at Lobith on 2020-03-25, ~24x normal: a lab
+    or entry error, not the river. The test is against the normal value, not the current prediction:
+    a prediction-based test (tried first, "> 8 sd") locked the filter in after a high but real result
+    (Cu 126 on 2020-04-08) and then rejected the correct normal results that followed.
+  - metal link: the lab errors of the five metals are correlated (one sample with more fine mud raises all
+    of them), fitted at 0.4-0.97. Trusted that strongly, the filter over-reads one metal disagreeing with
+    the others and then explains correct results away. Optional cap `noise_corr_cap` (off by default):
+    0.6 was slightly better on 2018-2020 and fixed Lobith Cu a month sooner in spring 2020
+    (analysis/10_metal_link.py), but within noise on the 2021-2024 test (analysis/11_final_test.py), so not used.
   - prediction intervals are widened per metal by a factor calibrated on training, so that the 90% range
     covers 90% of training results.
   - error shape: lab results miss by a lot more often than a normal distribution allows (heavy tails;
@@ -70,6 +81,7 @@ class _Params:
     R: np.ndarray       # (m, m)
     scale: np.ndarray | None = None   # (m,) interval calibration factors, see fit
     tail_df: float | None = None      # Student-t degrees of freedom of the error shape, see fit
+    typical: np.ndarray | None = None  # (m,) ln of the normal value per metal (training median), see fit
 
 
 @dataclass
@@ -105,9 +117,12 @@ class KalmanSoftSensor(SoftSensor):
     name = "kalman"
 
     def __init__(self, metals: Sequence[str], features: Sequence[str] = (), max_lag_d: float = 180.0,
-                 n_bins: int = 12, outlier_k: float = 3.5, heavy_tails: bool = True) -> None:
+                 n_bins: int = 12, outlier_k: float = 3.5, heavy_tails: bool = True,
+                 reject_factor: float = 10.0, noise_corr_cap: float | None = None) -> None:
         super().__init__(metals, features)
         self.max_lag_d, self.n_bins, self.outlier_k = max_lag_d, n_bins, outlier_k
+        self.reject_factor = reject_factor
+        self.noise_corr_cap = noise_corr_cap
         self.heavy_tails = heavy_tails
         self._params: dict[str, _Params] = {}
         self._init: dict[str, _State] = {}
@@ -129,7 +144,7 @@ class KalmanSoftSensor(SoftSensor):
             E = Y - X @ B.T
             t_d = (g["sample_time_utc"] - g["sample_time_utc"].iloc[0]).dt.total_seconds().to_numpy() / DAY_S
             Q, R, diag = self._fit_noise(t_d, E)
-            p = _Params(tf, B, Q, R)
+            p = _Params(tf, B, Q, R, typical=np.nanmedian(Y, axis=0))
             self._params[st] = p
 
             # run the filter through training to obtain the state at the end of training
@@ -209,6 +224,11 @@ class KalmanSoftSensor(SoftSensor):
                 Qm[p, q] = Qm[q, p] = coef[1]
         # a negative fitted slope / intercept means "no detectable drift / noise": keep a small floor
         R = _psd(C0 / 2, floor=1e-4)
+        if self.noise_corr_cap is not None:     # limit how strongly lab errors of the metals are linked
+            sd = np.sqrt(np.diag(R))
+            corr = np.clip(R / np.outer(sd, sd), -self.noise_corr_cap, self.noise_corr_cap)
+            np.fill_diagonal(corr, 1.0)
+            R = _psd(corr * np.outer(sd, sd), floor=1e-4)
         Q = _psd(Qm, floor=1e-7)
         diag = {
             "variogram": {mt: pd.DataFrame({"lag_d": mid, "gamma": gam[:, j, j], "fit": C0[j, j] + Qm[j, j] * mid,
@@ -241,9 +261,16 @@ class KalmanSoftSensor(SoftSensor):
             return _State(t, a, P), zstd
         ix = np.array(idx)
         z = np.array(y) - pred[ix]
-        Reff = p.R[np.ix_(ix, ix)].copy()
-        S0 = P[np.ix_(ix, ix)] + Reff
+        S0 = P[np.ix_(ix, ix)] + p.R[np.ix_(ix, ix)]
         zstd[ix] = z / np.sqrt(np.diag(S0))
+        keep = np.ones(len(ix), bool)
+        if p.typical is not None:    # gross errors (e.g. Cu 1470 at Lobith 2020, ~24x normal) are ignored
+            keep = ~(np.abs(np.array(y) - p.typical[ix]) > np.log(self.reject_factor))
+        if not keep.all():
+            ix, z, cens = ix[keep], z[keep], [c for c, k_ in zip(cens, keep) if k_]
+            if not len(ix):
+                return _State(t, a, P), zstd
+        Reff = p.R[np.ix_(ix, ix)].copy()
         for k in range(len(ix)):
             if cens[k]:
                 Reff[k, k] *= 4
