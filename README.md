@@ -1,80 +1,70 @@
 # River Digital Twin
 
-Digital twin of heavy-metal transport via suspended sediment in the Rhine (Lobith) and Maas (Eijsden).
+Digital twin of heavy metals in the suspended sediment entering the Netherlands at Eijsden (Maas) and Lobith (Rhine). Group 13: Nicholas Miot, Jacob Shashoua, Sary Abou.
 
-**Group 13:** Nicholas Miot, Jacob Shashoua, Sary Abou
+## What it does
 
-## Purpose
+Cadmium, copper, nickel, lead and zinc in suspended sediment are only known from lab analyses, taken weekly at Eijsden and fortnightly at Lobith. The twin estimates them continuously between lab samples, with uncertainty, and turns the estimates into the probability of each quality class of the *Regeling bodemkwaliteit 2022* and of each reuse application in the *Besluit activiteiten leefomgeving*.
 
-Heavy metal content in river sediment is only measured by periodic lab analysis (weekly at Eijsden, fortnightly at Lobith). This project builds a digital twin that continuously estimates the metal content of suspended sediment between lab samples, translates it into the most likely quality class under the Dutch *Regeling bodemkwaliteit 2022*, and indicates which reuse applications are not ruled out by metal content.
+A replay publishes the 2021–2024 readings of 20 sensors through an MQTT broker, one topic per sensor (`rws/<station>/<quantity>`), at a configurable speed. The twin subscribes and keeps the current state per station: a Kalman soft sensor, fitted only on 2012–2020 and updated online by every arriving lab result, gives a joint estimate of the five metals every six simulated hours, from which the class and use-case probabilities follow. Each lab result is first compared with the prediction made before it was known, which drives the accuracy scores and a CUSUM drift detector, and only then assimilated. A dashboard shows the state: a map coloured by class, the metals against the class limits, time series with 90% ranges and the arriving lab results, use-case probabilities, alerts and advice on when another lab sample is worth taking.
 
-## Planned functionality
+## Quick start with Docker
 
-- Replay of historical monitoring data as live per-sensor streams through a message broker
-- Representation model of the river network: stations, reaches, hydrological state, sediment and metal fluxes
-- Machine-learning soft sensor (trained only on data before the replayed period) estimating metal content with uncertainty, converted to quality-class probabilities
-- Exploratory: reinforcement learning for adaptive lab sampling
-- Live comparison of predictions against incoming lab results, with drift detection
-- Dashboard: map of reaches coloured by predicted class, time series with uncertainty bands, alerts
+```bash
+docker compose up --build
+```
 
-## Data
+This starts three containers: Mosquitto (the MQTT broker), the twin with its dashboard on http://localhost:8050, and the replay. The replay waits until the twin has fitted its model, then publishes at one simulated day per second, so 2021–2024 takes about 24 minutes. The dashboard's day viewer only goes as far as the data that has arrived; press Play with "1 day / sec" to follow the replay as it runs. The image contains the code, the configuration and the dataset, so nothing else is needed.
 
-Rijkswaterstaat WaterWebservices (public), 2012–2025: 40 sensors at four stations — turbidity, discharge, suspended sediment concentration, and lab analyses of metals, grain size and organic carbon. About 1.68 million readings.
+To replay faster, start the broker and the twin first and run the replay with another speed (simulated seconds per wall-clock second; 604800 is one week per second, 0 is as fast as possible):
 
-- https://rijkswaterstaatdata.nl/waterdata/
-- https://waterinfo.rws.nl/nav/bulkdownload
+```bash
+docker compose up -d mosquitto twin
+docker compose run --rm replay rdt replay --mqtt-host mosquitto --speed 604800
+```
 
-The dataset is in git, in `data/dataset/` (about 10 MB, with `readings.csv` gzipped); `data/dataset/DATASET.md` describes the files. The project proposal is `data/raw/Group13_Project_Dataset.docx`.
+## Running without Docker
 
-## Getting started
-
-Requires Python 3.11+:
+Requires Python 3.11 or later.
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
-
-rdt info                              # summarise the dataset
-rdt run                               # replay 2021–2024 at 1 simulated day/s + dashboard on http://127.0.0.1:8050
-rdt run --speed 604800                # 1 simulated week per second
-rdt run --no-dashboard --speed 0      # headless, as fast as possible
-pytest                                # tests
+pip install -e ".[dev,mqtt]"
+pytest
 ```
 
-Settings (time split, replay speed, soft-sensor type, stations) are in `config/default.yaml`.
-
-### Separate processes over MQTT
-
-`rdt run` keeps the replay and the twin in one process with an in-memory broker. To run them as separate processes connected by an MQTT broker (one topic per sensor, `rws/<station>/<quantity>`), start a Mosquitto with `docker/mosquitto.conf`, then the twin, then the replay:
+The replay and the twin can run as separate processes over MQTT, as in Docker. This needs a Mosquitto with the project's configuration, which raises the per-client message queue limit so a fast replay loses nothing:
 
 ```bash
-pip install -e ".[mqtt]"
 docker run --rm -p 1883:1883 -v "$PWD/docker/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro" eclipse-mosquitto:2.0.20
-
 rdt twin                              # fits the soft sensor, reports ready, dashboard on http://127.0.0.1:8050
 rdt replay                            # waits for the twin, then publishes at replay.speed (--speed 0: as fast as possible)
 ```
 
-`rdt twin --no-dashboard` waits for the replay to finish and prints the same summary as `rdt run --no-dashboard`. The replay waits until the twin reports ready (MQTT does not keep messages for subscribers that are not connected yet) and ends with a "finished" status, so the twin knows when it has received everything. The broker host is `broker.mqtt.host` in the config, or `--mqtt-host`.
+The replay waits until the twin reports ready, because MQTT does not keep messages for subscribers that are not connected yet, and ends with a "finished" status so the twin knows when it has received everything. `rdt twin --no-dashboard` waits for the replay to finish and prints a summary.
 
-### Docker
+For development and validation, `rdt run` runs the replay and the twin in one process with an in-memory broker. With the dashboard it computes the whole replay as fast as possible and the day viewer plays it back; `rdt run --no-dashboard --speed 0` replays headless and prints the accuracy of every metal against the lab results, the latest class probabilities, the class scores and the number of alerts. Both process layouts give identical results. `rdt info` summarises the dataset.
 
-```bash
-docker compose up --build             # Mosquitto, twin with dashboard (http://localhost:8050) and replay
-```
+## Configuration
 
-The image contains the code, the configuration and the dataset, so nothing else is needed.
+All settings are in `config/default.yaml`: the time split (`periods`: the soft sensor is fitted before `train_end`, the replay runs from `replay_start` to `replay_end`), the replay speed and streamed sensors, the broker, the soft sensor and its inputs, the quality assessment, drift detection, the sampling advice and the dashboard. Another file can be passed with `rdt --config <file> <command>`.
+
+## Data
+
+Public Rijkswaterstaat data (https://rijkswaterstaatdata.nl/waterdata/), 2012–2025: 40 sensors at four stations and about 1.68 million timestamped readings. The twin streams the 20 core sensors at Eijsden and Lobith: discharge (every 10 minutes), turbidity (hourly) and suspended sediment (daily) are periodic; lab analyses of the five metals, lutum and organic carbon are event-based. `data/dataset/sensors.csv` lists every sensor with its type (periodic or event-based) and nominal interval, and `data/dataset/DATASET.md` describes the files. `readings.csv` is stored gzipped (9 MB instead of 96 MB).
 
 ## Project layout
 
 ```
-config/          YAML configuration
-src/rdt/         the twin (see docs/ARCHITECTURE.md)
-tests/           pytest suite (synthetic data; real-data checks skip if the dataset is absent)
-analysis/        statistical analysis: 01 correlations, 02 trend test, 03 model comparison,
-                 04 soft-sensor evaluation (2021–2024), 05 input tuning on a 2018–2020 validation split
-                 (outputs in analysis/results/)
-docs/            architecture notes
-data/dataset/    the dataset (readings gzipped)
+config/          configuration (default.yaml)
+src/rdt/         the twin; module overview in docs/ARCHITECTURE.md
+tests/           pytest suite
+data/dataset/    the dataset
+docker/          Mosquitto configuration
+analysis/        statistical analyses, outputs in analysis/results/:
+                 01 metal-sensor correlations, 02 long-term trend test, 03 baseline model comparison,
+                 04 soft-sensor evaluation on 2021–2024, 05 extra inputs on a 2018–2020 validation split,
+                 06 interval calibration, 07 sampling policy
+docs/            ARCHITECTURE.md (modules and design rules), DREDGING_THRESHOLDS.md (regulatory limits)
 data/raw/        project proposal
 ```
