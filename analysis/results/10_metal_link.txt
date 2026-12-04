@@ -1,0 +1,40 @@
+fit: 462 samples before 2018-01-01, validate: 233 samples to 2021-01-01
+  fitted link between metals at eijsden: 0.71 on average (range 0.40-0.97)
+  fitted link between metals at lobith: 0.79 on average (range 0.63-0.90)
+
+=== Median absolute % error on validation (2018-2020)
+station             eijsden                         lobith                         mean
+metal                    cd    cu    ni    pb    zn     cd    cu   ni    pb    zn      
+set                                                                                    
+current (as fitted)    24.2  24.6  18.2  14.7  16.4   15.7  12.2  9.3  14.7   8.5  15.8
+cap 0.8                22.8  23.7  18.3  16.0  16.7   16.5  11.5  8.1  14.9   9.8  15.8
+cap 0.6                24.8  23.4  18.4  15.8  14.9   15.0  12.9  7.0  14.8  11.2  15.8
+cap 0.3                25.4  24.6  17.6  15.9  14.5   13.9  11.9  7.0  14.2  10.1  15.5
+off (0)                27.5  26.1  17.5  16.8  13.4   13.6  11.9  7.8  15.1   9.9  15.9
+
+=== Summary (averaged over the 10 station/metal combinations)
+                     median % error  mean |log error|  90% coverage %
+set                                                                  
+current (as fitted)          15.840             0.216          74.915
+cap 0.8                      15.825             0.213          74.678
+cap 0.6                      15.814             0.210          75.597
+cap 0.3                      15.500             0.209          75.720
+off (0)                      15.940             0.211          76.171
+
+=== Sample by sample against the current model: change in |log error| (negative = better), bootstrap 95% over lab samples
+  cap 0.8              -0.0039  [-0.0073, -0.0005]  better on 52% of results -> better
+  cap 0.6              -0.0060  [-0.0119, -0.0001]  better on 55% of results -> better
+  cap 0.3              -0.0054  [-0.0130, +0.0026]  better on 52% of results -> within noise
+  off (0)              -0.0022  [-0.0125, +0.0081]  better on 52% of results -> within noise
+
+=== Lobith copper, spring 2020 (mg/kg): lab result and each version's estimate before the result was known
+set            lab  current (as fitted)  cap 0.8  cap 0.6  cap 0.3  off (0)
+2020-03-11    73.0                 48.0     49.0     50.0     50.0     50.0
+2020-03-25  1470.0                 67.0     69.0     70.0     73.0     76.0
+2020-04-08   126.0                 95.0     92.0     89.0     88.0     87.0
+2020-04-22    53.0                128.0    119.0    106.0     99.0     93.0
+2020-05-06    53.0                107.0     98.0     87.0     79.0     72.0
+2020-05-19    52.0                100.0     91.0     81.0     73.0     67.0
+2020-06-03    64.0                 88.0     78.0     69.0     66.0     64.0
+2020-06-17    68.0                 82.0     72.0     64.0     61.0     59.0
+2020-07-01    65.0                 61.0     62.0     61.0     60.0     60.0

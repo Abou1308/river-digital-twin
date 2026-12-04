@@ -1,0 +1,84 @@
+kampen: 37 lab samples (24 before 2018, 13 in 2018-2020)
+keizersveer: 53 lab samples (41 before 2018, 12 in 2018-2020)
+lobith: 3258 daily estimates
+eijsden: 3258 daily estimates
+
+=== Median % error per guess, offset fit 2015-17 (offsets learned on 2015-17)
+station          kampen                              keizersveer                              
+metal                cd    cu  mean   ni    pb    zn          cd    cu  mean    ni    pb    zn
+guess                                                                                         
+previous           21.7  17.9  18.2  7.8  22.2  21.5         8.3  31.0  11.5   8.9   5.9   3.4
+average            19.3  14.7  13.6  4.6  16.4  13.2         4.1  20.8   7.3   3.9   4.3   3.5
+upstream lag 0d     8.9   8.3   8.1  7.1   7.4   8.7        35.3  25.7  20.5  12.7  15.3  13.7
+upstream lag 1d     8.4   8.4   8.1  6.8   7.6   9.1        35.5  25.7  18.2   9.7   9.7  10.6
+upstream lag 2d     8.5   8.9   8.1  6.6   7.3   9.3        25.3  28.5  16.3   6.9  10.5  10.0
+upstream lag 3d     9.3   9.2   8.4  6.4   6.9  10.2        24.8  29.6  16.7   8.4  10.7  10.2
+upstream lag 5d    10.5  10.1   9.6  6.3   9.0  12.1        23.8  30.6  16.3   8.3  10.4   8.5
+upstream lag 7d    12.0   9.6   9.6  5.9   8.8  11.7        18.3  33.9  15.7  10.1  10.3   6.0
+upstream lag 14d   13.0  13.4  11.7  7.6  12.2  12.2        34.2  30.6  19.8   9.7  11.9  12.8
+upstream 30d       12.6   9.1   9.9  7.1   9.3  11.5        26.4  30.5  17.7  11.6  10.2   9.6
+
+=== Median % error per guess, check 2018-20 (offsets learned on 2015-17)
+station          kampen                               keizersveer                              
+metal                cd    cu  mean    ni    pb    zn          cd    cu  mean    ni    pb    zn
+guess                                                                                          
+previous           31.5  18.5  22.3  11.8  26.0  23.5        13.1  38.0  14.3   7.2   6.9   6.2
+average            22.5  10.3  14.1  11.1  12.5  14.3        16.8  25.8  12.4  10.4   4.1   4.8
+upstream lag 0d    21.1  13.3  13.5  11.3   9.8  12.1        19.8  29.4  18.2  22.0  10.1   9.5
+upstream lag 1d    20.8  14.3  13.6  11.6   9.2  11.9        18.4  25.2  15.5  17.3   7.4   9.2
+upstream lag 2d    22.0  14.4  13.0   8.8   7.8  11.8        15.1  31.1  16.2  16.6   9.0   9.3
+upstream lag 3d    21.2  14.3  13.0   8.6   8.7  12.3        13.5  30.6  15.2  17.0   8.0   6.9
+upstream lag 5d    22.7  15.2  15.7   8.8  17.8  14.0        20.9  34.6  17.2  17.7   8.2   4.4
+upstream lag 7d    28.5  12.6  15.8   9.3  12.9  15.6        36.2  37.2  22.0  18.5  11.9   6.0
+upstream lag 14d   21.4  19.3  15.6  10.5  11.5  15.1        23.7  30.5  20.9  19.5  16.5  14.4
+upstream 30d       24.7  10.6  14.2  10.8  11.6  13.2        17.9  21.4  15.8  17.4  12.5   9.6
+
+=== check 2018-20: change in mean |log error| against 'previous' (negative = better), bootstrap 95% over lab samples
+  kampen       average          -0.087  [-0.174, -0.015]  -> better
+  kampen       upstream lag 0d  -0.083  [-0.231, +0.065]  -> within noise
+  kampen       upstream lag 1d  -0.080  [-0.230, +0.080]  -> within noise
+  kampen       upstream lag 2d  -0.081  [-0.228, +0.084]  -> within noise
+  kampen       upstream lag 3d  -0.078  [-0.229, +0.082]  -> within noise
+  kampen       upstream lag 5d  -0.073  [-0.221, +0.085]  -> within noise
+  kampen       upstream lag 7d  -0.069  [-0.217, +0.097]  -> within noise
+  kampen       upstream lag 14d -0.049  [-0.192, +0.111]  -> within noise
+  kampen       upstream 30d     -0.065  [-0.206, +0.099]  -> within noise
+  keizersveer  average          -0.036  [-0.078, +0.007]  -> within noise
+  keizersveer  upstream lag 0d  +0.024  [-0.023, +0.076]  -> within noise
+  keizersveer  upstream lag 1d  +0.016  [-0.041, +0.102]  -> within noise
+  keizersveer  upstream lag 2d  +0.002  [-0.052, +0.065]  -> within noise
+  keizersveer  upstream lag 3d  -0.009  [-0.060, +0.044]  -> within noise
+  keizersveer  upstream lag 5d  +0.021  [-0.041, +0.091]  -> within noise
+  keizersveer  upstream lag 7d  +0.094  [+0.017, +0.187]  -> worse
+  keizersveer  upstream lag 14d +0.070  [+0.021, +0.124]  -> worse
+  keizersveer  upstream 30d     +0.020  [-0.022, +0.074]  -> within noise
+
+=== Copper at Kampen, sample by sample (mg/kg): lab result, guesses, and Lobith over the 30 days before
+(offset factor kampen/lobith learned on 2015-17: 0.96)
+                           kampen lab  average guess  upstream 30d guess  lobith estimate 30d  lobith lab 30d
+time_utc                                                                                                     
+2015-02-18 07:50:00+00:00        67.0           59.0                54.0                 57.0            58.0
+2015-06-10 06:15:00+00:00        43.0           59.0                52.0                 54.0            42.0
+2015-09-02 07:25:00+00:00        65.0           59.0                59.0                 62.0            79.0
+2015-11-25 10:47:00+00:00        75.0           59.0                71.0                 74.0            96.0
+2016-02-16 13:15:00+00:00        52.0           59.0                60.0                 63.0            79.0
+2016-05-10 10:22:00+00:00        50.0           59.0                54.0                 57.0            60.0
+2016-08-31 06:45:00+00:00        45.0           59.0                54.0                 56.0            58.0
+2016-11-23 09:05:00+00:00        69.0           59.0                66.0                 69.0            81.0
+2017-02-14 11:50:00+00:00        68.0           59.0                70.0                 73.0           102.0
+2017-05-09 11:34:00+00:00        55.0           59.0                60.0                 62.0            69.0
+2017-08-30 06:30:00+00:00        74.0           59.0                58.0                 61.0            67.0
+2017-11-22 10:18:00+00:00        67.0           59.0                62.0                 65.0            92.0
+2018-02-14 08:47:00+00:00        57.0           59.0                56.0                 59.0            57.0
+2018-06-06 07:15:00+00:00        59.0           59.0                48.0                 50.0            53.0
+2018-08-29 09:00:00+00:00        55.0           59.0                73.0                 76.0            67.0
+2018-11-21 12:50:00+00:00       104.0           59.0                78.0                 81.0           116.0
+2019-02-12 13:52:00+00:00        83.0           59.0                60.0                 63.0            78.0
+2019-06-05 13:15:00+00:00        50.0           59.0                53.0                 55.0            53.0
+2019-08-28 15:18:00+00:00        55.0           59.0                61.0                 63.0            64.0
+2019-11-20 13:50:00+00:00        68.0           59.0                61.0                 63.0            84.0
+2020-02-12 08:30:00+00:00        49.0           59.0                74.0                 77.0            71.0
+2020-06-03 11:30:00+00:00        30.0           59.0               137.0                143.0            56.0
+2020-08-26 08:20:00+00:00        61.0           59.0                60.0                 63.0            62.0
+2020-09-23 08:55:00+00:00        66.0           59.0                61.0                 64.0            63.0
+2020-11-18 07:55:00+00:00        56.0           59.0                53.0                 56.0            58.0

@@ -1,0 +1,31 @@
+eijsden: 473461 discharge readings, flood level 545 m3/s (90th percentile before 2018)
+lobith: 424702 discharge readings, flood level 3355 m3/s (90th percentile before 2018)
+
+fit: 462 samples before 2018-01-01, validate: 233 samples 2018-01-01..2021-01-01, lab delay 14 d
+  fit      rising at  26% of samples, median days since flood 39, q_trend missing 0%
+  validate rising at  33% of samples, median days since flood 66, q_trend missing 0%
+
+=== Median absolute % error on validation (2018-2020)
+station      eijsden                         lobith                         mean
+metal             cd    cu    ni    pb    zn     cd    cu   ni    pb    zn      
+set                                                                             
+base            24.2  24.6  18.2  14.7  16.4   15.7  12.2  9.3  14.7   8.5  15.8
++trend          29.1  25.6  18.5  14.7  17.0   18.2  12.3  8.0  16.2   9.4  16.9
++rising         26.5  25.5  17.8  14.8  16.7   16.1  13.0  9.1  15.3   9.4  16.4
++since_flood    25.3  23.2  18.9  15.4  14.5   13.8  13.4  8.1  14.5  10.2  15.7
++river_state    31.3  24.4  19.1  15.7  15.7   15.7  12.2  7.5  14.6  11.1  16.7
+
+=== Summary per input set (averaged over the 10 station/metal combinations)
+              median % error  mean |log error|  90% coverage %
+set                                                           
+base                  15.840             0.216          74.915
++trend                16.909             0.221          74.731
++rising               16.433             0.218          75.919
++since_flood          15.724             0.214          74.994
++river_state          16.738             0.222          74.495
+
+=== Sample by sample against base: change in |log error| (negative = better), bootstrap 95% interval
+  +trend        +0.0056  [+0.0023, +0.0088]  better on 46% of results -> worse
+  +rising       +0.0016  [-0.0006, +0.0038]  better on 47% of results -> within noise
+  +since_flood  -0.0029  [-0.0068, +0.0012]  better on 51% of results -> within noise
+  +river_state  +0.0078  [+0.0026, +0.0128]  better on 45% of results -> worse

@@ -1,0 +1,26 @@
+fit: 695 samples before 2021-01-01, test: 316 samples to 2025-01-01
+
+=== Median absolute % error on the test period (2021-2024)
+station                eijsden                         lobith                        mean
+metal                       cd    cu    ni    pb    zn     cd    cu   ni    pb   zn      
+set                                                                                      
+old (before changes)      20.4  23.6  12.2  15.5  12.4   13.5  10.0  6.4  13.6  9.8  13.7
+only ignore 10x values    20.4  23.6  12.2  15.5  12.4   13.5  10.0  6.4  13.6  9.8  13.7
+only metal-link cap       22.2  23.8  12.0  15.1  11.7   13.0  10.0  6.4  12.6  9.4  13.6
+new (both changes)        22.2  23.8  12.0  15.1  11.7   13.0  10.0  6.4  12.6  9.4  13.6
+
+=== Summary (averaged over the 10 station/metal combinations)
+                        median % error  mean |log error|  90% coverage %
+set                                                                     
+old (before changes)            13.742             0.183          87.656
+only ignore 10x values          13.742             0.183          87.656
+only metal-link cap             13.625             0.180          87.013
+new (both changes)              13.626             0.180          87.013
+
+=== Sample by sample against the old model: change in |log error| (negative = better), bootstrap 95% over lab samples
+  only ignore 10x values   -0.0000  [-0.0000, +0.0000]  better on 18% of results -> within noise
+  only metal-link cap      -0.0027  [-0.0065, +0.0011]  better on 52% of results -> within noise
+  new (both changes)       -0.0027  [-0.0065, +0.0011]  better on 52% of results -> within noise
+
+=== Lab values the 10x rule ignores in the test period
+  none

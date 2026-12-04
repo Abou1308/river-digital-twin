@@ -30,10 +30,11 @@ class Station:
 class Reach:
     """A river stretch between two stations.
 
-    TODO (representation model): decide what a reach carries, e.g. travel time, length, and the
-    hydrological state / sediment and metal fluxes propagated from the upstream station
-    (flux = discharge * SPM concentration * metal content). Downstream stations (Keizersveer,
-    Kampen; ~quarterly lab samples) can validate that propagation.
+    Structure only: estimates are not propagated along a reach. analysis/09_downstream_transfer.py
+    tested the upstream soft-sensor estimate (lag 0-30 days + a fixed offset learned on 2015-17)
+    against the downstream lab samples of 2018-20 (Kampen, Keizersveer; ~4 per year): it was not
+    better than the long-term downstream average, and worse at Keizersveer for lags of 7-14 days.
+    Reaches stay so the network can be drawn and a future transport model validated.
     """
 
     id: str
