@@ -21,13 +21,13 @@
 | `data/` | CSV loaders; `SensorInfo` catalogue derived from `sensors.csv` | done |
 | `messaging/` | `SensorMessage` (JSON), `Broker` protocol, in-memory broker with MQTT wildcards, `MqttBroker` (paho; status messages on `rdt/status/<name>`, back-pressure on unacknowledged messages) | done |
 | `replay/` | `SimClock` (speed factor or as-fast-as-possible) and `Replayer` | done |
-| `twin/network.py` | Representation model: stations, reaches | structure done, flux propagation TODO |
+| `twin/network.py` | Representation model structure: stations, reaches | done; reaches are not propagated (tested in analysis/09: no gain), see `docs/report/representation_model.md` |
 | `twin/twin.py` | Orchestrator: routes messages, compares lab vs prediction, assimilates, estimates | done |
 | `state.py` | `StateStore` protocol + thread-safe in-memory store; the twin/dashboard boundary | done |
 | `features/` | Sensor-window inputs (only those in `softsensor.features`), same code offline and live; verified against `model_table.csv` | done |
 | `softsensor/` | `SoftSensor` contract, `MetalEstimate` (joint, log space; Student-t error shape for the Kalman); Kalman (main), ridge_log and persistence (references); `build_table` | done; evaluated in `analysis/04_soft_sensor_evaluation.py`, extra inputs tested in `analysis/05_model_tuning.py` (no gain), error shape checked in `analysis/06_interval_shape_check.py` |
 | `quality/` | Rbk 2022 / Bal thresholds (`rbk2022_metals.csv`), soil-type correction, Monte-Carlo class and use-case probabilities | done, see `docs/DREDGING_THRESHOLDS.md` |
-| `monitoring/` | Drift detection (CUSUM by default, or 3 misses in a row outside the 90% range; `monitoring.drift`), evaluation metrics, live class evaluation (`classes.py`: each lab sample's water-bed class vs the probabilities shown at its sample time, `StateStore.class_comparisons`) | done; scores printed by `rdt run --no-dashboard`, not yet on the dashboard |
+| `monitoring/` | Drift detection (CUSUM by default, or 3 misses in a row outside the 90% range; `monitoring.drift`), evaluation metrics, live class evaluation (`classes.py`: each lab sample's water-bed class vs the probabilities shown at its sample time, `StateStore.class_comparisons`), sensor health (`sensor_health.py`: alerts when discharge / turbidity / daily SPM goes silent, is stuck on one value or sends impossible values; `monitoring.sensor_health`) | done; scores printed by `rdt run --no-dashboard`, not yet on the dashboard |
 | `sampling/` | When to take a lab sample: `UncertaintyPolicy` (sample when the twin is < 70% sure of the water-bed class, or after 28 days) shown as dashboard advice; evaluated in analysis/07 (2021-24: half the samples, same class accuracy) | done; learned (RL) policy TODO |
 | `dashboard/` | Dash app + pure plotly figure builders | map, metal series with reference line and class limits, scoreboard, sensors, dredging use-case panel, alerts |
 | `runtime.py` | `build_twin` (fit and subscribe the twin) and `build_replayer`; `build_system(cfg)` combines both in one process | done |
